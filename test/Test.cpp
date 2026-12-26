@@ -55,6 +55,11 @@ static void checkLevels()
     check(Format::percentLevel(80) == Level::Normal && Format::percentLevel(81) == Level::High && Format::percentLevel(90) == Level::High
         && Format::percentLevel(91) == Level::Critical && Format::percentLevel(NO_VALUE) == Level::Normal, "amber above 80%, red above 90%");
     check(Format::temperatureLevel(99) == Level::Normal && Format::temperatureLevel(100) == Level::Critical, "temperature red from 100 degrees, no amber");
+    Format::Sustained peak;
+    Level level = Level::Normal;
+    for (int i = 0; i < 9; i++)
+        level = peak.add(Level::Critical);
+    check(level == Level::Normal && peak.add(Level::High) == Level::High && peak.add(Level::Normal) == Level::Normal, "a restless value counts after ten readings");
     const Options fahrenheit{true, true};
     check(Format::temperature(0, fahrenheit) == 32 && Format::temperature(91, fahrenheit) == 196 && Format::temperature(100, fahrenheit) == 212
         && Format::temperature(NO_VALUE, fahrenheit) == NO_VALUE && Format::temperature(91, {}) == 91, "Fahrenheit");
@@ -83,7 +88,7 @@ static void checkWidget()
     Readings noSensor = usual;
     noSensor.celsius = NO_VALUE;
 
-    Canvas sheet(560, 220);
+    Canvas sheet(560, 280);
     std::fill(sheet.pixels, sheet.pixels + sheet.width * sheet.height, 0x292929);
     int top = 4;
     for (const int dpi : {96, 120, 144, 192})
@@ -116,6 +121,38 @@ static void checkWidget()
         top += size.cy + 6;
     }
     save(sheet, "widget.bmp");
+}
+
+static void checkLine()
+{
+    Readings now;
+    now.cpu = 43;
+    now.memory = 61;
+    now.celsius = 82;
+    now.hidden = Level::High;
+    const SIZE size = WidgetDrawing::size(96);
+    const auto pixel = [&](const Options& options) {
+        Canvas canvas(size.cx, size.cy);
+        WidgetDrawing::draw(canvas, now, options, 96, Themes::DARK);
+        return canvas.pixels[WidgetDrawing::LINE_TOP * size.cx + size.cx / 2];
+    };
+    check(pixel({}) == 0xFFFFB92E, "line for a hidden high value"); // Opaque amber.
+    check(pixel({false, false}) >> 24 == 1, "no line without colors");
+
+    Canvas sheet(2 * size.cx + 40, 48);
+    std::fill(sheet.pixels, sheet.pixels + sheet.width * sheet.height, 0x292929);
+    int left = 10;
+    for (const Level shown : {Level::High, Level::Critical})
+    {
+        now.hidden = shown;
+        Canvas canvas(size.cx, size.cy);
+        WidgetDrawing::draw(canvas, now, {}, 96, Themes::DARK);
+        BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        GdiAlphaBlend(sheet.dc, left, 3, size.cx, size.cy, canvas.dc, 0, 0, size.cx, size.cy, blend);
+        left += size.cx + 20;
+    }
+    GdiFlush();
+    save(sheet, "line.bmp");
 }
 
 static void checkTooltip()
@@ -196,7 +233,7 @@ static void drawPicture()
             picture.pixels[y * picture.width + x] = y < barTop ? 0x5B7C99 : 0x292929;
     BitBlt(picture.dc, (picture.width - panel.width) / 2, 12, panel.width, panel.height, panel.dc, 0, 0, SRCCOPY);
     BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-    GdiAlphaBlend(picture.dc, (picture.width - widget.width) / 2, barTop + 8, widget.width, widget.height, widget.dc, 0, 0, widget.width, widget.height, blend);
+    GdiAlphaBlend(picture.dc, (picture.width - widget.width) / 2, barTop + 3, widget.width, widget.height, widget.dc, 0, 0, widget.width, widget.height, blend);
     GdiFlush();
     save(picture, "picture.bmp");
 }
@@ -251,6 +288,7 @@ int main()
     checkFormat();
     checkLevels();
     checkWidget();
+    checkLine();
     checkTooltip();
     checkAbout();
     drawPicture();

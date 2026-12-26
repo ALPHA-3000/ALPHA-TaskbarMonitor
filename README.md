@@ -7,6 +7,7 @@ CPU, memory and temperature, right in the Windows 11 taskbar. Small, quiet, and 
 - **Three rows in the taskbar:** `C` is the CPU, `M` the memory, `T` the temperature.
 - **More in the tooltip:** rest the mouse on the numbers, or click them to keep the tooltip open. It adds the CPU clock, graphics card, disks and network.
 - **Colors when it matters:** a line turns amber above 80% and red above 90%. The temperature turns red from 100 °C.
+- **Nothing important stays hidden:** an amber or red line above the numbers means that something in the tooltip is high, such as an almost full disk.
 - **Looks like Windows:** it follows the dark, light and high contrast modes of your taskbar.
 - **Light:** one program of about 250 KB. No driver, no administrator rights, and it never goes online by itself.
 
@@ -33,6 +34,8 @@ On PCs with Smart App Control switched on, Windows blocks unsigned programs with
 - **Click:** keeps the tooltip open. Click again, press Esc or click elsewhere to close it.
 - **Double-click:** opens Task Manager. To see its graphs at once, set *Settings > Default start page* in Task Manager to *Performance*.
 - **Right-click:** opens the menu. There you choose the side of the taskbar, Celsius or Fahrenheit, and whether high values get a color.
+
+The line above the numbers appears at once for a full disk. A busy graphics card or disk must stay above the limit for ten seconds, so short peaks do not count.
 
 **It starts with Windows by default.** You can switch that off in the menu with *Start With Windows*.
 

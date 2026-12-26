@@ -62,7 +62,10 @@ private:
 namespace WidgetDrawing
 {
 // Sizes in pixels at 100% scaling.
-constexpr int HEIGHT = 32;
+constexpr int ROWS_HEIGHT = 32;
+constexpr int LINE_TOP = 1; // The line above the rows, see draw().
+constexpr int LINE_HEIGHT = 2;
+constexpr int HEIGHT = 42;
 constexpr int PADDING = 8;   // Left and right, part of the area that reacts to the mouse.
 constexpr int COLON_GAP = 4; // Between the colon and a two-digit number. The least that leaves room for "100%".
 constexpr double CAP_HEIGHT = 0.7; // Height of a digit, as a share of the font size.
@@ -132,7 +135,7 @@ inline void draw(Canvas& canvas, const Readings& now, const Options& options, in
     const int unitLeft = left + columnsWidth(dc, dpi) - unitWidth(dc, dpi);
     // "%" ends where the "C" of the temperature ends.
     const int percentShift = static_cast<int>(std::lround(degreeWidth(dc, dpi) + inkOf(dc, L'C').right - inkOf(dc, L'%').right));
-    const int pitch = static_cast<int>(std::lround(canvas.height / 3.0));
+    const int pitch = static_cast<int>(std::lround(MulDiv(ROWS_HEIGHT, dpi, 96) / 3.0));
     const int digits = static_cast<int>(std::lround(CAP_HEIGHT * MulDiv(FONT_SIZE, dpi, 96)));
     std::vector<COLORREF> colors(canvas.height, theme.text); // For every line of pixels.
     int baseline = (canvas.height - (static_cast<int>(rows.size()) - 1) * pitch - digits) / 2 + digits;
@@ -180,6 +183,19 @@ inline void draw(Canvas& canvas, const Readings& now, const Options& options, in
     SelectObject(dc, previousFont);
     DeleteObject(font);
     GdiFlush();
+
+    // A line at the top says: something that only the tooltip shows is high. At the bottom, it would look like the mark
+    // that Windows puts below open programs.
+    if (options.colors && now.hidden != Level::Normal)
+    {
+        const int first = MulDiv(LINE_TOP, dpi, 96);
+        const int last = first + (std::max)(1, MulDiv(LINE_HEIGHT, dpi, 96));
+        for (int y = first; y < last; y++)
+        {
+            colors[y] = theme.of(now.hidden);
+            std::fill(canvas.pixels + y * canvas.width + left, canvas.pixels + (y + 1) * canvas.width - left, 0xFFFFFF);
+        }
+    }
 
     // White text on black is the coverage of each pixel. At least 1 of 255, or the mouse would fall through the gaps.
     for (int i = 0; i < canvas.width * canvas.height; i++)

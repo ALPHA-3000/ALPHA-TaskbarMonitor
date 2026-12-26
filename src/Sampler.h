@@ -210,6 +210,9 @@ private:
             }
             if (round % DRIVES_EVERY == 0)
                 now.drives = readDrives();
+            now.hidden = (std::max)(gpuLevel.add(Format::percentLevel(now.gpu)), diskLevel.add(Format::percentLevel(now.disk)));
+            for (const Drive& drive : now.drives)
+                now.hidden = (std::max)(now.hidden, Format::percentLevel(Format::percentFull(drive)));
             network.read(now);
             {
                 const std::lock_guard<std::mutex> guard(lock);
@@ -339,6 +342,8 @@ private:
     std::mutex lock;
     Readings readings;
     HANDLE stopped = nullptr;
+    Format::Sustained gpuLevel;
+    Format::Sustained diskLevel;
     ULONGLONG lastFree = 0;
     ULONGLONG lastAll = 0;
 };

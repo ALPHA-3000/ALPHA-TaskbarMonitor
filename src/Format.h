@@ -1,11 +1,20 @@
 // The values, and how they are written.
 #pragma once
 
+#include <algorithm>
 #include <cwchar>
+#include <iterator>
 #include <string>
 #include <vector>
 
 constexpr int NO_VALUE = -1;
+
+enum class Level
+{
+    Normal,
+    High,    // Amber.
+    Critical // Red.
+};
 
 struct Drive
 {
@@ -29,6 +38,7 @@ struct Readings
     double up = 0;          // Bytes per second.
     double down = 0;        // Bytes per second.
     double today = 0;       // Bytes, up and down together, since midnight.
+    Level hidden = Level::Normal; // The highest level among the values that only the tooltip shows.
 };
 
 // What the user can choose about the way values are shown.
@@ -38,18 +48,12 @@ struct Options
     bool colors = true;
 };
 
-enum class Level
-{
-    Normal,
-    High,    // Amber.
-    Critical // Red.
-};
-
 struct TooltipRow
 {
     std::wstring label;
     std::wstring value;
-    Level level = Level::Normal;    std::wstring detail; // Left of a percentage, always at the same place, however many digits that has.
+    Level level = Level::Normal;
+    std::wstring detail; // Left of a percentage, always at the same place, however many digits that has.
 };
 
 namespace Format
@@ -65,6 +69,25 @@ inline int temperature(int celsius, const Options& options)
 {
     return celsius == NO_VALUE || !options.fahrenheit ? celsius : (celsius * 9 + 2) / 5 + 32;
 }
+
+inline int percentFull(const Drive& drive) { return static_cast<int>(100 * drive.used / drive.total + 0.5); }
+
+// The level that a restless value has kept for ten readings, so that a short peak does not count.
+class Sustained
+{
+public:
+    Level add(Level level)
+    {
+        recent[next++ % COUNT] = level;
+        return *std::min_element(std::begin(recent), std::end(recent));
+    }
+
+private:
+    static constexpr int COUNT = 10;
+    Level recent[COUNT]{};
+    unsigned next = 0;
+};
+
 // Three digits at most: 5.05, 21.9, 126.
 inline std::wstring number(double value)
 {
@@ -122,7 +145,7 @@ inline std::vector<TooltipRow> tooltip(const Readings& now, const Options& optio
     rows.push_back({L"Disk Activity:", whole(now.disk, L"%"), percentLevel(now.disk)});
     for (const Drive& drive : now.drives)
     {
-        const int full = static_cast<int>(100 * drive.used / drive.total + 0.5);
+        const int full = percentFull(drive);
         rows.push_back({std::wstring(L"Disk ") + drive.letter + L":", whole(full, L"%"), percentLevel(full), share(drive.used, drive.total)});
     }
     rows.push_back({L"Traffic:", bytes(now.today)});

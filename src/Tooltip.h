@@ -67,6 +67,7 @@ public:
         }
         DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &colors.border, sizeof(colors.border));
         valueWidth = 0;
+        detailWidth = 0;
         update(std::move(content));
     }
 
@@ -77,14 +78,13 @@ public:
         const HGDIOBJ previous = SelectObject(dc, font);
         const int gap = scaled(COLUMN_GAP);
         int labelWidth = 0;
-        int detailRow = 0;
         detailOffset = textWidth(dc, L"100% ");
         for (const TooltipRow& row : rows)
         {
             labelWidth = (std::max)(labelWidth, textWidth(dc, row.label));
             valueWidth = (std::max)(valueWidth, textWidth(dc, row.value)); // Only grows, so an open tooltip does not jitter.
             if (!row.detail.empty())
-                detailRow = (std::max)(detailRow, textWidth(dc, row.label) + gap + textWidth(dc, row.detail) + detailOffset);
+                detailWidth = (std::max)(detailWidth, textWidth(dc, row.detail));
         }
         SelectObject(dc, titleFont);
         int titleWidth = textWidth(dc, PRODUCT_NAME);
@@ -94,7 +94,9 @@ public:
         SelectObject(dc, previous);
         ReleaseDC(window, dc);
 
-        const int width = 2 * scaled(PADDING_X) + (std::max)({labelWidth + gap + valueWidth, detailRow, titleWidth});
+        // The longest label is free of the longest value, also when they are in different rows.
+        const int values = (std::max)(valueWidth, detailWidth == 0 ? 0 : detailWidth + detailOffset);
+        const int width = 2 * scaled(PADDING_X) + (std::max)(labelWidth + gap + values, titleWidth);
         const int height = 2 * scaled(PADDING_Y) + headerHeight() + static_cast<int>(rows.size()) * scaled(ROW_HEIGHT)
             + (hint.empty() ? 0 : headerHeight() + (static_cast<int>(hint.size()) - 1) * scaled(ROW_HEIGHT));
         MONITORINFO monitor{sizeof(MONITORINFO)};
@@ -215,6 +217,7 @@ private:
     int anchorTop = 0;
     int dpi = 0;
     int valueWidth = 0;
+    int detailWidth = 0;
     int detailOffset = 0;
     Theme colors = Themes::DARK;
     bool keepOpen = false;
