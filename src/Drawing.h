@@ -89,17 +89,23 @@ inline SIZE size(int dpi)
     return result;
 }
 
-// Where the visible shape of a character has its middle, measured from the point it is drawn at.
-inline double inkMiddle(HDC dc, wchar_t character)
+// The visible shape of a character, measured from the point it is drawn at.
+struct Ink
+{
+    double left;
+    double right;
+    double middle() const { return (left + right) / 2; }
+};
+
+inline Ink inkOf(HDC dc, wchar_t character)
 {
     GLYPHMETRICS metrics{};
     const MAT2 identity{{0, 1}, {0, 0}, {0, 0}, {0, 1}};
     if (GetGlyphOutlineW(dc, character, GGO_METRICS, &metrics, 0, nullptr, &identity) == GDI_ERROR)
-        return textWidth(dc, std::wstring(1, character)) / 2.0;
-    return metrics.gmptGlyphOrigin.x + metrics.gmBlackBoxX / 2.0;
+        return {0, static_cast<double>(textWidth(dc, std::wstring(1, character)))};
+    return {static_cast<double>(metrics.gmptGlyphOrigin.x), static_cast<double>(metrics.gmptGlyphOrigin.x) + metrics.gmBlackBoxX};
 }
-
-// Four columns: the letter centered below "M", the colon, the number aligned right, the unit.
+// Four columns: the letter centered below "M", the colon, the number aligned right, the unit aligned right.
 // The picture is in the format of UpdateLayeredWindow: premultiplied, with the transparency in the top byte.
 inline void draw(Canvas& canvas, const Readings& now, const Options& options, int dpi, const Theme& theme)
 {
@@ -124,6 +130,9 @@ inline void draw(Canvas& canvas, const Readings& now, const Options& options, in
     // Whole pixels, so that the rows are equally far apart.
     const int left = MulDiv(PADDING, dpi, 96);
     const int unitLeft = left + columnsWidth(dc, dpi) - unitWidth(dc, dpi);
+    // "%" ends where the "C" of the temperature ends.
+    const bool celsiusBelow = now.celsius != NO_VALUE && !options.fahrenheit;
+    const int percentShift = celsiusBelow ? static_cast<int>(std::lround(degreeWidth(dc, dpi) + inkOf(dc, L'C').right - inkOf(dc, L'%').right)) : 0;
     const int pitch = static_cast<int>(std::lround(canvas.height / 3.0));
     const int digits = static_cast<int>(std::lround(CAP_HEIGHT * MulDiv(FONT_SIZE, dpi, 96)));
     std::vector<COLORREF> colors(canvas.height, theme.text); // For every line of pixels.
@@ -133,7 +142,7 @@ inline void draw(Canvas& canvas, const Readings& now, const Options& options, in
         const auto write = [&](int x, const std::wstring& text) { ExtTextOutW(dc, x, baseline, 0, nullptr, text.c_str(), static_cast<UINT>(text.size()), nullptr); };
         const auto centered = [&](int x, wchar_t widest, wchar_t character) {
             // Halves go down: rounding them up puts C and T one pixel too far right.
-            write(x + static_cast<int>(std::ceil(inkMiddle(dc, widest) - inkMiddle(dc, character) - 0.5)), std::wstring(1, character));
+            write(x + static_cast<int>(std::ceil(inkOf(dc, widest).middle() - inkOf(dc, character).middle() - 0.5)), std::wstring(1, character));
         };
         SetTextAlign(dc, TA_LEFT | TA_BASELINE);
         centered(left, L'M', row.letter);
@@ -145,7 +154,7 @@ inline void draw(Canvas& canvas, const Readings& now, const Options& options, in
             const bool degrees = row.unit != L'%';
             if (degrees)
                 write(unitLeft, L"\u00B0");
-            write(unitLeft + (degrees ? degreeWidth(dc, dpi) : 0), std::wstring(1, row.unit));
+            write(unitLeft + (degrees ? degreeWidth(dc, dpi) : percentShift), std::wstring(1, row.unit));
         }
         SetTextAlign(dc, TA_RIGHT | TA_BASELINE);
         write(wide ? unitLeft + textWidth(dc, L"0") : unitLeft, number);
