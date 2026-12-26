@@ -1,0 +1,72 @@
+# Development Notes
+
+For everybody who changes the program, people and AI agents. How to use it is in the [README](../README.md).
+
+## Principles
+
+- **Small and quiet.** No settings window, fonts, skins, graphs, tray icon or update check. A good default beats an option.
+- **Nothing special on the PC.** No driver, no administrator rights, no internet access. A value that Windows does not give to a normal program is not shown.
+- **Never a wrong number.** Without a trustworthy value, the row is missing or shows `--`.
+- **It lives in the taskbar.** The window thread must never wait: if it hangs, the taskbar hangs too.
+
+## Files
+
+| File | Content |
+| --- | --- |
+| `src/Main.cpp` | The hidden main window, the menu, `--exit` |
+| `src/Widget.h` | The window in the taskbar: place, mouse, tooltip |
+| `src/Drawing.h` | Draws the three rows and the line above them |
+| `src/Tooltip.h`, `src/About.h` | The tooltip and the About window |
+| `src/Sampler.h` | Reads all values, on a thread of its own |
+| `src/Format.h` | The values, their text and the limits for amber and red |
+| `src/Settings.h`, `src/StoreStartup.h` | Settings file and starting with Windows, for the normal and the Store version |
+| `src/Theme.h` | Colors for dark, light and high contrast |
+| `test/Test.cpp` | Tests, run by `build.cmd`. They also write pictures to `build\*.bmp` to look at. |
+| `docs/pictures.cmd` | Draws the pictures of the README again. Run it when the look changes. |
+
+## Release a Version
+
+1. Change both lines in `src/Version.h`, commit and push.
+2. Push a tag with the same number, for example `v1.2`. GitHub builds, tests and creates a draft release.
+3. Check the files of the draft, write what is new, and publish it as the latest release.
+
+The names of the files must not change: the download buttons lead to `releases/latest/download/<name>`. The `AppId` in `installer/Setup.iss` must not change either, or an update becomes a second installation.
+
+## Microsoft Store
+
+`store\package.ps1` creates the package after `build.cmd`. It needs three values from Partner Center: the app > *Product management* > *Product identity*. Microsoft signs the package. The Store asks for a privacy policy, which is [PRIVACY.md](../PRIVACY.md).
+
+To try the package without the Store, switch on the Developer Mode of Windows, then:
+
+```powershell
+.\store\package.ps1 -IdentityName 'Test.ALPHATaskbarMonitor' -IdentityPublisher 'CN=Test' -PublisherName 'Test'
+Add-AppxPackage -Register .\build\store\AppxManifest.xml
+Get-AppxPackage Test.ALPHATaskbarMonitor | Remove-AppxPackage
+```
+
+Only one copy runs at a time, so exit the normal one first. An existing settings file of the normal version is used and changed by the package.
+
+## Traps
+
+- **Windows Runtime calls:** keep the runtime loaded with `CoIncrementMTAUsage`. Without it, the first call on a short-lived thread works and the second one hangs (`StoreStartup.h`).
+- **Store version and the Run key:** Windows keeps such an entry inside the package, where nothing reads it. It needs a startup task.
+- **Thermal zones:** many PCs report zones that stand still at 20 or 28 degrees. A zone counts only after its value has moved.
+- **Fixed disks:** cloud drives such as Google Drive also claim to be one. A real disk is a `\Device\HarddiskVolume`.
+- **GPU and clock counters:** a rate needs two readings, and a clock above the base clock needs `PDH_FMT_NOCAP100`.
+- **The window in the taskbar:** pixels without any opacity let the mouse through, so every pixel has at least 1 of 255.
+- **Aligning letters:** character widths include uneven empty space. Center on the visible shape, and measure drawn pixels instead of trusting the font's numbers.
+- **The left side:** the weather button of Windows is about 150 pixels wide, much wider than its text.
+- **Testing with a real mouse:** a click test takes the focus from whoever is typing. Test with pictures or messages, or ask first.
+
+## Not Tested Yet
+
+- The start at sign-in after a restart, for the installed and the Store version
+- A restart of Windows Explorer, sleep and wake-up, and remote desktop
+- High contrast and switching between dark and light while the program runs
+- The left side without the weather button, a taskbar that hides itself, and scaling that changes while the program runs
+- PCs without a temperature sensor, with several disks or with several graphics cards
+
+## Ideas
+
+- The numbers on all monitors, not only on the main one. Often wished for in similar programs.
+- Digitally signed downloads. Azure Artifact Signing is open to companies in the EU for a monthly fee.

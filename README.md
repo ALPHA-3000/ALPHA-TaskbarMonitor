@@ -16,7 +16,7 @@ Free, for Windows 11. New here? See [how to start it](#download).
 - **Colors when it matters:** a line turns amber above 80% and red above 90%. The temperature turns red from 100 °C.
 - **Nothing important stays hidden:** an amber or red line above the numbers means that something in the tooltip is high, such as an almost full disk.
 - **Looks like Windows:** it follows the dark, light and high contrast modes of your taskbar.
-- **Light:** one program of about 250 KB. No driver, no administrator rights, and it never goes online by itself.
+- **Light:** one program of about 300 KB. No driver, no administrator rights, and it never goes online by itself.
 
 ## More Pictures
 
@@ -107,7 +107,7 @@ You need Visual Studio or its free Build Tools with the C++ workload.
 build.cmd
 ```
 
-This creates `build\ALPHA-TaskbarMonitor.exe` and runs the tests. `package.ps1` also creates the downloads; the setup file needs [Inno Setup](https://jrsoftware.org/isinfo.php). There are no other dependencies.
+This creates `build\ALPHA-TaskbarMonitor.exe` and runs the tests. `package.ps1` also creates the downloads; the setup file needs [Inno Setup](https://jrsoftware.org/isinfo.php). There are no other dependencies. More for developers: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Privacy
 
