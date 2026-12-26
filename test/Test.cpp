@@ -2,6 +2,7 @@
 // Writes the pictures widget.bmp and tooltip.bmp to look at.
 #include "../src/Sampler.h"
 
+#include "../src/About.h"
 #include "../src/Drawing.h"
 #include "../src/Format.h"
 #include "../src/Tooltip.h"
@@ -150,6 +151,31 @@ static void checkTooltip()
     save(sheet, "tooltip.bmp");
 }
 
+static void checkAbout()
+{
+    Canvas sheet(820, 220);
+    int left = 0;
+    for (const Theme& theme : {Themes::DARK, Themes::LIGHT})
+    {
+        AboutWindow about;
+        about.show(GetModuleHandleW(nullptr), theme, false);
+        UpdateWindow(about.handle());
+        DwmFlush();
+        RECT area{};
+        GetWindowRect(about.handle(), &area);
+        const Canvas canvas(area.right - area.left, area.bottom - area.top);
+        PrintWindow(about.handle(), canvas.dc, 2 /* PW_RENDERFULLCONTENT */);
+        BitBlt(sheet.dc, left, 0, canvas.width, canvas.height, canvas.dc, 0, 0, SRCCOPY);
+        left += canvas.width + 10;
+        about.close();
+        if (about.handle() != nullptr)
+            left = 0;
+    }
+    GdiFlush();
+    check(left > 600, "about window drawn, dark and light, and closed");
+    save(sheet, "about.bmp");
+}
+
 static void checkLive()
 {
     Sampler sampler;
@@ -175,6 +201,7 @@ int main()
     checkLevels();
     checkWidget();
     checkTooltip();
+    checkAbout();
     checkLive();
     printf("%d failed\n", failures);
     return failures == 0 ? 0 : 1;

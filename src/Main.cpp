@@ -4,6 +4,7 @@
 // Windows. The visible part is in Widget.h.
 #include "Sampler.h" // First: it brings winsock2.h, which must come before windows.h.
 
+#include "About.h"
 #include "Settings.h"
 #include "Version.h"
 #include "Widget.h"
@@ -23,7 +24,7 @@ enum Command
     COMMAND_COLORS,
     COMMAND_START_WITH_WINDOWS,
     COMMAND_TASK_MANAGER,
-    COMMAND_PROJECT_PAGE,
+    COMMAND_ABOUT,
     COMMAND_EXIT
 };
 
@@ -87,8 +88,7 @@ private:
         item(COMMAND_COLORS, L"Color High Values", options.colors ? MF_CHECKED : 0);
         item(COMMAND_START_WITH_WINDOWS, L"Start With Windows", Settings::startsWithWindows() ? MF_CHECKED : 0);
         separator();
-        // Instead of an about window and an update check: new versions, help and the license are on that page.
-        item(COMMAND_PROJECT_PAGE, PRODUCT_NAME L" " VERSION_TEXT L" on GitHub");
+        item(COMMAND_ABOUT, L"About");
         item(COMMAND_EXIT, L"Exit");
 
         POINT mouse{};
@@ -125,8 +125,8 @@ private:
         case COMMAND_TASK_MANAGER:
             ShellExecuteW(nullptr, nullptr, L"taskmgr.exe", nullptr, nullptr, SW_SHOWNORMAL);
             break;
-        case COMMAND_PROJECT_PAGE:
-            ShellExecuteW(nullptr, L"open", PROJECT_URL, nullptr, nullptr, SW_SHOWNORMAL);
+        case COMMAND_ABOUT:
+            about.show(GetModuleHandleW(nullptr), theme);
             break;
         case COMMAND_EXIT:
             DestroyWindow(window);
@@ -173,6 +173,7 @@ private:
             return 0;
         case WM_DESTROY:
             sampler.stop();
+            about.close();
             widget.destroy();
             PostQuitMessage(0);
             return 0;
@@ -200,6 +201,7 @@ private:
     int readingCount = 0;
     Sampler sampler;
     Widget widget;
+    AboutWindow about;
 };
 } // namespace
 

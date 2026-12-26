@@ -14,10 +14,10 @@
 constexpr wchar_t FONT_NAME[] = L"Segoe UI Variable Small";
 constexpr int FONT_SIZE = 12;
 
-inline HFONT createFont(int dpi, int weight = FW_NORMAL)
+inline HFONT createFont(int dpi, int weight = FW_NORMAL, int size = FONT_SIZE, const wchar_t* name = FONT_NAME)
 {
-    return CreateFontW(-MulDiv(FONT_SIZE, dpi, 96), 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
-        CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, FONT_NAME);
+    return CreateFontW(-MulDiv(size, dpi, 96), 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+        CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, name);
 }
 
 inline int textWidth(HDC dc, const std::wstring& text)

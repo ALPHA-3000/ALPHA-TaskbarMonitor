@@ -14,6 +14,7 @@ struct Theme
     COLORREF border;
     COLORREF high;       // Amber.
     COLORREF critical;   // Red.
+    COLORREF link;
     bool dark;
 
     COLORREF of(Level level) const { return level == Level::Critical ? critical : level == Level::High ? high : text; }
@@ -22,9 +23,9 @@ struct Theme
 namespace Themes
 {
 constexpr Theme DARK{RGB(0xFF, 0xFF, 0xFF), RGB(0xC4, 0xC4, 0xC4), RGB(0x2C, 0x2C, 0x2C), RGB(0x4A, 0x4A, 0x4A),
-    RGB(0xFF, 0xB9, 0x2E), RGB(0xFF, 0x6B, 0x5E), true};
+    RGB(0xFF, 0xB9, 0x2E), RGB(0xFF, 0x6B, 0x5E), RGB(0x4C, 0xC2, 0xFF), true};
 constexpr Theme LIGHT{RGB(0, 0, 0), RGB(0x5C, 0x5C, 0x5C), RGB(0xF9, 0xF9, 0xF9), RGB(0xD0, 0xD0, 0xD0),
-    RGB(0x9D, 0x5D, 0x00), RGB(0xC4, 0x2B, 0x1C), false};
+    RGB(0x9D, 0x5D, 0x00), RGB(0xC4, 0x2B, 0x1C), RGB(0x00, 0x5F, 0xB8), false};
 
 // The mode of the taskbar, which can differ from the mode of the apps.
 inline Theme current()
@@ -34,7 +35,7 @@ inline Theme current()
     {
         const COLORREF text = GetSysColor(COLOR_WINDOWTEXT);
         const COLORREF background = GetSysColor(COLOR_WINDOW);
-        return {text, text, background, text, text, text, GetRValue(background) + GetGValue(background) + GetBValue(background) < 3 * 128};
+        return {text, text, background, text, text, text, GetSysColor(COLOR_HOTLIGHT), GetRValue(background) + GetGValue(background) + GetBValue(background) < 3 * 128};
     }
     return Settings::lightTaskbar() ? LIGHT : DARK;
 }
