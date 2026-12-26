@@ -39,11 +39,15 @@ static void checkFormat()
     check(Format::bytes(99.96 * KB) == L"100 KB" && Format::bytes(999.4 * KB) == L"999 KB" && Format::bytes(999.6 * KB) == L"0.98 MB", "change of unit");
     check(Format::bytes(125.71 * MB) == L"126 MB" && Format::bytes(1.25 * GB, L"/s") == L"1.25 GB/s", "large amounts");
     check(Format::clock(16, 3) == L"16x 3.0GHz" && Format::clock(16, 0).empty() && Format::clock(0, 3) == L"3.0GHz", "clock");
+    check(Format::share(610 * GB, 924 * GB) == L"610 / 924 GB" && Format::share(1260 * GB, 3725 * GB) == L"1.23 / 3.64 TB", "used and total in one unit");
     Readings now;
     check(Format::tooltip(now, {}).size() == 7, "no temperature row without a sensor");
     now.celsius = 88;
     const auto rows = Format::tooltip(now, {});
     check(rows.size() == 8 && rows[3].value == L"88\u00B0C" && rows[0].value == L"--", "temperature row, unknown value");
+    now.drives = {{L'C', 610 * GB, 924 * GB}, {L'D', 95 * GB, 100 * GB}};
+    const auto withDrives = Format::tooltip(now, {});
+    check(withDrives.size() == 10 && withDrives[5].label == L"Disk C:" && withDrives[5].value == L"66%" && withDrives[6].level == Level::Critical, "one row per drive");
 }
 
 static void checkLevels()
@@ -166,6 +170,7 @@ static void drawPicture()
     now.memoryUsed = 27.1 * GB;
     now.memoryTotal = 31.8 * GB;
     now.today = 2.78 * GB;
+    now.drives = {{L'C', 610 * GB, 924 * GB}, {L'D', 1260 * GB, 3725 * GB}};
     now.up = 6.78 * 1024;
     now.down = 10.3 * 1024;
 
@@ -236,6 +241,7 @@ static void checkLive()
     check(now.memory > 0 && now.memory <= 100 && now.memoryUsed < now.memoryTotal, "live: memory");
     check(now.cores > 0 && now.gigahertz > 0.1 && now.gigahertz < 10, "live: cores and clock");
     check(now.disk >= 0 && now.disk <= 100, "live: disk");
+    check(!now.drives.empty(), "live: at least one drive");
     check(now.up >= 0 && now.down >= 0 && now.today >= 0, "live: network");
 }
 

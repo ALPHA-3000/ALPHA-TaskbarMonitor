@@ -5,7 +5,7 @@ CPU, memory and temperature, right in the Windows 11 taskbar. Small, quiet, and 
 ![The three rows in the taskbar with the tooltip above them](docs/screenshot.png)
 
 - **Three rows in the taskbar:** `C` is the CPU, `M` the memory, `T` the temperature.
-- **More in the tooltip:** rest the mouse on the numbers, or click them to keep the tooltip open. It adds the CPU clock, graphics card, disk and network.
+- **More in the tooltip:** rest the mouse on the numbers, or click them to keep the tooltip open. It adds the CPU clock, graphics card, disks and network.
 - **Colors when it matters:** a line turns amber above 80% and red above 90%. The temperature turns red from 100 °C.
 - **Looks like Windows:** it follows the dark, light and high contrast modes of your taskbar.
 - **Light:** one program of about 250 KB. No driver, no administrator rights, and it never goes online by itself.
@@ -52,7 +52,8 @@ Everything is read from Windows itself, once a second.
 | Memory | Physical memory in use |
 | Temperature | The hottest thermal zone that Windows reports, usually the processor |
 | GPU | The busiest engine of the graphics card, as in Task Manager |
-| Disk | Active time of all disks together |
+| Disk Activity | How busy all disks are together, not how full |
+| Disk C, D, ... | Used and total space of every built-in or external disk, without USB sticks, network and cloud drives |
 | Traffic | Up and down together since midnight, while the program was running |
 | Upload, Download | Current speed of the real network adapters. VPN traffic is not counted twice. |
 

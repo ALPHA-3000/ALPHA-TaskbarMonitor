@@ -7,12 +7,20 @@
 
 constexpr int NO_VALUE = -1;
 
+struct Drive
+{
+    wchar_t letter;
+    double used;  // Bytes.
+    double total; // Bytes.
+};
+
 struct Readings
 {
     int cpu = NO_VALUE;     // Percent, as all the values below unless noted.
     int memory = NO_VALUE;
     int gpu = NO_VALUE;
-    int disk = NO_VALUE;
+    int disk = NO_VALUE;    // How busy all disks are together, not how full.
+    std::vector<Drive> drives;
     int celsius = NO_VALUE; // Stays NO_VALUE on a PC that reports no temperature.
     int cores = 0;          // Physical cores, not threads.
     double gigahertz = 0;   // Average of all cores.
@@ -78,6 +86,15 @@ inline std::wstring bytes(double count, const wchar_t* suffix = L"")
     return number(value) + UNITS[unit] + suffix;
 }
 
+// "610 / 924 GB", both in the unit of the total.
+inline std::wstring share(double used, double total)
+{
+    constexpr double GB = 1024.0 * 1024 * 1024;
+    const bool large = total / GB >= 999.5;
+    const double unit = large ? 1024 * GB : GB;
+    return number(used / unit) + L" / " + number(total / unit) + (large ? L" TB" : L" GB");
+}
+
 inline std::wstring whole(int value, const wchar_t* unit)
 {
     return value == NO_VALUE ? L"--" : std::to_wstring(value) + unit;
@@ -95,15 +112,19 @@ inline std::wstring clock(int cores, double gigahertz)
 
 inline std::vector<TooltipRow> tooltip(const Readings& now, const Options& options)
 {
-    constexpr double GB = 1024.0 * 1024 * 1024;
     std::vector<TooltipRow> rows{
         {L"CPU:", whole(now.cpu, L"%"), percentLevel(now.cpu), clock(now.cores, now.gigahertz)},
         {L"GPU:", whole(now.gpu, L"%"), percentLevel(now.gpu)},
-        {L"Memory:", number(now.memoryUsed / GB) + L" / " + number(now.memoryTotal / GB) + L" GB", percentLevel(now.memory)},
+        {L"Memory:", whole(now.memory, L"%"), percentLevel(now.memory), share(now.memoryUsed, now.memoryTotal)},
     };
     if (now.celsius != NO_VALUE)
         rows.push_back({L"Temperature:", whole(temperature(now.celsius, options), options.fahrenheit ? L"\u00B0F" : L"\u00B0C"), temperatureLevel(now.celsius)});
-    rows.push_back({L"Disk:", whole(now.disk, L"%"), percentLevel(now.disk)});
+    rows.push_back({L"Disk Activity:", whole(now.disk, L"%"), percentLevel(now.disk)});
+    for (const Drive& drive : now.drives)
+    {
+        const int full = static_cast<int>(100 * drive.used / drive.total + 0.5);
+        rows.push_back({std::wstring(L"Disk ") + drive.letter + L":", whole(full, L"%"), percentLevel(full), share(drive.used, drive.total)});
+    }
     rows.push_back({L"Traffic:", bytes(now.today)});
     rows.push_back({L"Upload:", bytes(now.up, L"/s")});
     rows.push_back({L"Download:", bytes(now.down, L"/s")});

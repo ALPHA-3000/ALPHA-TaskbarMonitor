@@ -172,6 +172,7 @@ public:
 private:
     static constexpr DWORD INTERVAL_MS = 1000;
     static constexpr int SLOW_EVERY = 2;    // The graphics card and the temperature, every 2 seconds.
+    static constexpr int DRIVES_EVERY = 30; // How full the drives are.
     static constexpr int SAVE_EVERY = 300;  // Today's traffic, every 5 minutes and at the end.
 
     void run(const std::function<void()>& changed)
@@ -207,6 +208,8 @@ private:
                 now.gpu = gpuUsage(slow, engines);
                 now.celsius = temperature(slow, thermal, wantedZone);
             }
+            if (round % DRIVES_EVERY == 0)
+                now.drives = readDrives();
             network.read(now);
             {
                 const std::lock_guard<std::mutex> guard(lock);
@@ -247,6 +250,28 @@ private:
         now.memoryTotal = static_cast<double>(memory.ullTotalPhys);
         now.memoryUsed = static_cast<double>(memory.ullTotalPhys - memory.ullAvailPhys);
         now.memory = static_cast<int>(memory.dwMemoryLoad);
+    }
+
+    // Built-in and external disks. No USB sticks, network drives or cloud drives: Google Drive, for example, claims to be
+    // a fixed disk, but only a real one is a "HarddiskVolume" of Windows.
+    static std::vector<Drive> readDrives()
+    {
+        std::vector<Drive> drives;
+        const DWORD letters = GetLogicalDrives();
+        for (int i = 0; i < 26; i++)
+        {
+            const wchar_t letter = static_cast<wchar_t>(L'A' + i);
+            const wchar_t name[] = {letter, L':', 0};
+            const wchar_t root[] = {letter, L':', L'\\', 0};
+            constexpr wchar_t REAL[] = L"\\Device\\HarddiskVolume";
+            wchar_t device[MAX_PATH];
+            ULARGE_INTEGER total{};
+            ULARGE_INTEGER free{};
+            if ((letters >> i & 1) && GetDriveTypeW(root) == DRIVE_FIXED && QueryDosDeviceW(name, device, ARRAYSIZE(device)) != 0
+                && wcsncmp(device, REAL, wcslen(REAL)) == 0 && GetDiskFreeSpaceExW(root, nullptr, &total, &free) && total.QuadPart > 0)
+                drives.push_back({letter, static_cast<double>(total.QuadPart - free.QuadPart), static_cast<double>(total.QuadPart)});
+        }
+        return drives;
     }
 
     // Like Task Manager: every program's share per engine added up, then the busiest engine.
