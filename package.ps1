@@ -19,7 +19,8 @@ Copy-Item "$root\LICENSE" "$folder\LICENSE.txt"
 Copy-Item "$root\installer\Portable.txt" "$folder\README.txt"
 # This file makes the program portable: it keeps its settings here.
 Set-Content "$folder\settings.ini" "[Widget]`r`nPosition=Left" -Encoding ascii
-Compress-Archive $folder "$dist\ALPHA-TaskbarMonitor-$version-Portable.zip"
+# No version in the names: the buttons in the README lead to releases/latest/download/<name>.
+Compress-Archive $folder "$dist\ALPHA-TaskbarMonitor-Portable.zip"
 Remove-Item $folder -Recurse -Force
 
 if (-not $PortableOnly) {

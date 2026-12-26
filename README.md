@@ -2,6 +2,11 @@
 
 CPU, memory and temperature, right in the Windows 11 taskbar. Small, quiet, and in the same font as the clock.
 
+<a href="https://github.com/ALPHA-3000/ALPHA-TaskbarMonitor/releases/latest/download/ALPHA-TaskbarMonitor-Setup.exe"><img src="docs/download-setup.svg" width="300" alt="Download the installer"></a>
+<a href="https://github.com/ALPHA-3000/ALPHA-TaskbarMonitor/releases/latest/download/ALPHA-TaskbarMonitor-Portable.zip"><img src="docs/download-portable.svg" width="300" alt="Download the portable version"></a>
+
+Free, for Windows 11. New here? See [how to start it](#download).
+
 | Celsius | Fahrenheit |
 | :---: | :---: |
 | <img src="docs/dark-celsius.png" width="380" alt="The three rows in the taskbar with the tooltip above them, in Celsius"> | <img src="docs/dark-fahrenheit.png" width="380" alt="The three rows in the taskbar with the tooltip above them, in Fahrenheit"> |
@@ -29,20 +34,25 @@ When something is high, here the CPU and an almost full disk. The red line above
 
 ## Download
 
-Get the latest version from the [releases page](https://github.com/ALPHA-3000/ALPHA-TaskbarMonitor/releases/latest). You need Windows 11 on a 64-bit Intel or AMD PC.
+You need Windows 11 on a 64-bit Intel or AMD PC. The links always lead to the latest version; older ones are on the [releases page](https://github.com/ALPHA-3000/ALPHA-TaskbarMonitor/releases).
 
-| File | For whom |
-| --- | --- |
-| `ALPHA-TaskbarMonitor-<version>-Setup.exe` | Most people. Installs for your user account only and appears in the list of installed apps. |
-| `ALPHA-TaskbarMonitor-<version>-Portable.zip` | Nothing to install. Unpack the folder anywhere and start the program. Its settings stay in that folder. |
+**Installer** - [ALPHA-TaskbarMonitor-Setup.exe](https://github.com/ALPHA-3000/ALPHA-TaskbarMonitor/releases/latest/download/ALPHA-TaskbarMonitor-Setup.exe)
 
-The downloads are not digitally signed yet, so Windows may show "Windows protected your PC" at the first start. If you downloaded the file from the page above, choose **More info** and then **Run anyway**. You can compare the file with `SHA256SUMS.txt` on the same page:
+1. Open the downloaded file.
+2. Click through the few steps. You need no administrator rights.
+3. The numbers appear on the left side of your taskbar.
 
-```powershell
-Get-FileHash .\ALPHA-TaskbarMonitor-1.0-Setup.exe
-```
+**Portable version** - [ALPHA-TaskbarMonitor-Portable.zip](https://github.com/ALPHA-3000/ALPHA-TaskbarMonitor/releases/latest/download/ALPHA-TaskbarMonitor-Portable.zip)
 
-On PCs with Smart App Control switched on, Windows blocks unsigned programs without this choice.
+1. Right-click the downloaded file and choose *Extract All*. Pick a folder where it can stay.
+2. Open that folder and double-click *ALPHA-TaskbarMonitor*.
+3. The numbers appear on the left side of your taskbar. All settings stay in that folder.
+
+### Windows Shows a Warning?
+
+The files are not digitally signed yet, so Windows may say "Windows protected your PC" at the first start. If you downloaded them from this page, click **More info** and then **Run anyway**. On PCs with Smart App Control switched on, Windows blocks unsigned programs without this choice.
+
+For experts: the checksums are in [SHA256SUMS.txt](https://github.com/ALPHA-3000/ALPHA-TaskbarMonitor/releases/latest/download/SHA256SUMS.txt), and `gh attestation verify <file> --owner ALPHA-3000` proves that GitHub built a file from this source code.
 
 ## Use
 
