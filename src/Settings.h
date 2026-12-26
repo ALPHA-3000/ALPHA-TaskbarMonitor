@@ -13,6 +13,7 @@ namespace Settings
 {
 constexpr wchar_t APP[] = L"ALPHA-TaskbarMonitor";
 constexpr wchar_t RUN_KEY[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+constexpr wchar_t APPROVED_KEY[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
 
 inline const std::wstring& file()
 {
@@ -72,25 +73,40 @@ inline std::wstring ownPath()
     return L"\"" + std::wstring(path) + L"\"";
 }
 
+// Also off when somebody switched the program off in the startup list of Windows, which keeps the entry.
 inline bool startsWithWindows()
 {
     wchar_t value[MAX_PATH * 4]{};
     DWORD size = sizeof(value);
-    return RegGetValueW(HKEY_CURRENT_USER, RUN_KEY, APP, RRF_RT_REG_SZ, nullptr, value, &size) == ERROR_SUCCESS
-        && _wcsicmp(value, ownPath().c_str()) == 0;
+    if (RegGetValueW(HKEY_CURRENT_USER, RUN_KEY, APP, RRF_RT_REG_SZ, nullptr, value, &size) != ERROR_SUCCESS || _wcsicmp(value, ownPath().c_str()) != 0)
+        return false;
+    BYTE approved[12]{};
+    size = sizeof(approved);
+    return RegGetValueW(HKEY_CURRENT_USER, APPROVED_KEY, APP, RRF_RT_REG_BINARY, nullptr, approved, &size) != ERROR_SUCCESS || (approved[0] & 1) == 0;
+}
+
+inline void writeStartEntry()
+{
+    const std::wstring path = ownPath();
+    RegSetKeyValueW(HKEY_CURRENT_USER, RUN_KEY, APP, REG_SZ, path.c_str(), static_cast<DWORD>((path.size() + 1) * sizeof(wchar_t)));
 }
 
 inline void setStartsWithWindows(bool on)
 {
+    write(L"Program", L"StartWithWindows", on ? L"1" : L"0");
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, APPROVED_KEY, APP);
     if (on)
-    {
-        const std::wstring path = ownPath();
-        RegSetKeyValueW(HKEY_CURRENT_USER, RUN_KEY, APP, REG_SZ, path.c_str(), static_cast<DWORD>((path.size() + 1) * sizeof(wchar_t)));
-    }
+        writeStartEntry();
     else
         RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, APP);
 }
 
+// On unless it was switched off in the menu. Runs at every start, so that the entry follows a program that was moved.
+inline void applyStartWithWindows()
+{
+    if (read(L"Program", L"StartWithWindows", L"1") != L"0")
+        writeStartEntry();
+}
 inline DWORD systemSwitch(const wchar_t* key, const wchar_t* name, DWORD fallback)
 {
     DWORD value = 0;

@@ -41,6 +41,7 @@ public:
         if (window == nullptr)
             return 1;
         readTheme();
+        Settings::applyStartWithWindows();
         widget.initialize(instance, window);
         sampler.start([target = window] { PostMessageW(target, WM_NEW_READINGS, 0, 0); });
 
@@ -145,11 +146,11 @@ private:
             {
                 introduced = true;
                 if (Settings::firstStart())
-                    widget.introduce();
+                    widget.introduce({L"Starts With Windows", L"Right-Click for Options"});
             }
             return 0;
         case WM_INTRODUCE:
-            widget.introduce();
+            widget.introduce({L"Right-Click for Options"});
             return 0;
         case WM_WIDGET_MENU:
             showMenu();

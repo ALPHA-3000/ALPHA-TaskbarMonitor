@@ -47,8 +47,8 @@ public:
         SetForegroundWindow(window);
     }
 
-    // One muted line below the values, until the tooltip closes.
-    void setHint(const std::wstring& text) { hint = text; }
+    // Muted lines below the values, until the tooltip closes.
+    void setHint(std::vector<std::wstring> lines) { hint = std::move(lines); }
     HWND handle() const { return window; }
 
     // Centered above an area of the screen. "top" is the upper edge of the taskbar.
@@ -89,13 +89,14 @@ public:
         SelectObject(dc, titleFont);
         int titleWidth = textWidth(dc, PRODUCT_NAME);
         SelectObject(dc, font);
-        titleWidth = (std::max)(titleWidth, textWidth(dc, hint));
+        for (const std::wstring& line : hint)
+            titleWidth = (std::max)(titleWidth, textWidth(dc, line));
         SelectObject(dc, previous);
         ReleaseDC(window, dc);
 
         const int width = 2 * scaled(PADDING_X) + (std::max)({labelWidth + gap + valueWidth, detailRow, titleWidth});
         const int height = 2 * scaled(PADDING_Y) + headerHeight() + static_cast<int>(rows.size()) * scaled(ROW_HEIGHT)
-            + (hint.empty() ? 0 : headerHeight());
+            + (hint.empty() ? 0 : headerHeight() + (static_cast<int>(hint.size()) - 1) * scaled(ROW_HEIGHT));
         MONITORINFO monitor{sizeof(MONITORINFO)};
         GetMonitorInfoW(MonitorFromRect(&anchor, MONITOR_DEFAULTTONEAREST), &monitor);
         const int margin = scaled(DISTANCE);
@@ -166,7 +167,11 @@ private:
             top += scaled(LINE_ABOVE) + lineHeight() + scaled(LINE_BELOW);
             SetTextAlign(canvas.dc, TA_LEFT | TA_TOP);
             SetTextColor(canvas.dc, colors.label);
-            write(scaled(PADDING_X), hint);
+            for (const std::wstring& line : hint)
+            {
+                write(scaled(PADDING_X), line);
+                top += scaled(ROW_HEIGHT);
+            }
         }
         BitBlt(screen, 0, 0, area.right, area.bottom, canvas.dc, 0, 0, SRCCOPY);
         SelectObject(canvas.dc, previous);
@@ -213,5 +218,5 @@ private:
     int detailOffset = 0;
     Theme colors = Themes::DARK;
     bool keepOpen = false;
-    std::wstring hint;
+    std::vector<std::wstring> hint;
 };

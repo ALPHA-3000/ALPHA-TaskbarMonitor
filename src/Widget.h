@@ -50,11 +50,11 @@ public:
 
     // Opens the tooltip by itself, with a line on how to go on. For the first start, and when the program is started a
     // second time because somebody is looking for it.
-    void introduce()
+    void introduce(std::vector<std::wstring> hint)
     {
         if (window == nullptr || !IsWindowVisible(window))
             return;
-        tooltip.setHint(L"Right-Click for Options");
+        tooltip.setHint(std::move(hint));
         dismissed = false;
         showTooltip();
         tooltip.pin();

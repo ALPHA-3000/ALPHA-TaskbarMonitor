@@ -67,9 +67,14 @@ constexpr int PADDING = 8;   // Left and right, part of the area that reacts to 
 constexpr int COLON_GAP = 2; // Between the colon and a two-digit number.
 constexpr double CAP_HEIGHT = 0.7; // Height of a digit, as a share of the font size.
 
+// The degree sign and its letter, one pixel closer than the font has them: then they are hardly wider than "%".
+inline int degreeWidth(HDC dc, int dpi) { return textWidth(dc, L"\u00B0") - MulDiv(1, dpi, 96); }
+
+inline int unitWidth(HDC dc, int dpi) { return (std::max)(textWidth(dc, L"%"), degreeWidth(dc, dpi) + textWidth(dc, L"C")); }
+
 inline int columnsWidth(HDC dc, int dpi)
 {
-    return textWidth(dc, L"M") + textWidth(dc, L":") + MulDiv(COLON_GAP, dpi, 96) + 2 * textWidth(dc, L"0") + textWidth(dc, L"%");
+    return textWidth(dc, L"M") + textWidth(dc, L":") + MulDiv(COLON_GAP, dpi, 96) + 2 * textWidth(dc, L"0") + unitWidth(dc, dpi);
 }
 
 inline SIZE size(int dpi)
@@ -94,7 +99,7 @@ inline double inkMiddle(HDC dc, wchar_t character)
     return metrics.gmptGlyphOrigin.x + metrics.gmBlackBoxX / 2.0;
 }
 
-// Four columns: the letter centered below "M", the colon, the number aligned right, the unit centered below "%".
+// Four columns: the letter centered below "M", the colon, the number aligned right, the unit.
 // The picture is in the format of UpdateLayeredWindow: premultiplied, with the transparency in the top byte.
 inline void draw(Canvas& canvas, const Readings& now, const Options& options, int dpi, const Theme& theme)
 {
@@ -118,7 +123,7 @@ inline void draw(Canvas& canvas, const Readings& now, const Options& options, in
 
     // Whole pixels, so that the rows are equally far apart.
     const int left = MulDiv(PADDING, dpi, 96);
-    const int unitLeft = left + columnsWidth(dc, dpi) - textWidth(dc, L"%");
+    const int unitLeft = left + columnsWidth(dc, dpi) - unitWidth(dc, dpi);
     const int pitch = static_cast<int>(std::lround(canvas.height / 3.0));
     const int digits = static_cast<int>(std::lround(CAP_HEIGHT * MulDiv(FONT_SIZE, dpi, 96)));
     std::vector<COLORREF> colors(canvas.height, theme.text); // For every line of pixels.
@@ -136,7 +141,12 @@ inline void draw(Canvas& canvas, const Readings& now, const Options& options, in
         const std::wstring number = row.value == NO_VALUE ? L"--" : std::to_wstring(row.value);
         const bool wide = number.size() > 2; // 100 takes the place of the unit.
         if (row.value != NO_VALUE && !wide)
-            centered(unitLeft, L'%', row.unit);
+        {
+            const bool degrees = row.unit != L'%';
+            if (degrees)
+                write(unitLeft, L"\u00B0");
+            write(unitLeft + (degrees ? degreeWidth(dc, dpi) : 0), std::wstring(1, row.unit));
+        }
         SetTextAlign(dc, TA_RIGHT | TA_BASELINE);
         write(wide ? unitLeft + textWidth(dc, L"0") : unitLeft, number);
         if (options.colors)
