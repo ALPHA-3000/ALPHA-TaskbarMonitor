@@ -5,12 +5,16 @@
 
 #include <windows.h>
 #include <appmodel.h>
+#include <combaseapi.h>
 #include <shellapi.h>
 
 #include <winrt/Windows.ApplicationModel.h>
 #include <winrt/Windows.Foundation.h>
 
+#include <chrono>
 #include <functional>
+#include <future>
+#include <memory>
 #include <thread>
 
 namespace StoreStartup
@@ -30,22 +34,32 @@ inline bool available()
     return packaged;
 }
 
-// On a thread of its own, because the window thread must not wait for Windows Runtime calls.
-inline bool ask(const std::function<bool(const StartupTask&)>& question)
+// On a thread of its own and with a time limit: the window thread belongs to the taskbar and must never wait for long.
+inline bool ask(std::function<bool(const StartupTask&)> question)
 {
-    bool answer = false;
-    std::thread([&] {
+    // Keeps the Windows Runtime loaded. Otherwise it goes away with the thread of the first question, and the second one,
+    // which uses the same remembered objects, hangs.
+    static const HRESULT loaded = [] {
+        CO_MTA_USAGE_COOKIE cookie{};
+        return CoIncrementMTAUsage(&cookie);
+    }();
+    if (FAILED(loaded))
+        return false;
+    const auto answer = std::make_shared<std::promise<bool>>();
+    auto result = answer->get_future();
+    std::thread([question = std::move(question), answer] {
+        bool value = false;
         try
         {
-            winrt::init_apartment();
-            answer = question(StartupTask::GetAsync(TASK).get());
+            value = question(StartupTask::GetAsync(TASK).get());
         }
         catch (...)
         {
             // Without the task there is nothing to switch.
         }
-    }).join();
-    return answer;
+        answer->set_value(value);
+    }).detach();
+    return result.wait_for(std::chrono::seconds(3)) == std::future_status::ready && result.get();
 }
 
 inline bool on(StartupTaskState state) { return state == StartupTaskState::Enabled || state == StartupTaskState::EnabledByPolicy; }
@@ -57,7 +71,7 @@ inline bool isOn()
 
 inline void set(bool wanted)
 {
-    const bool done = ask([&](const StartupTask& task) {
+    const bool done = ask([wanted](const StartupTask& task) {
         if (wanted)
             return on(task.RequestEnableAsync().get());
         task.Disable();
