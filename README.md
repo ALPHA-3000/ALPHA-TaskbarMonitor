@@ -1,0 +1,84 @@
+# ALPHA TaskbarMonitor
+
+CPU, memory and temperature, right in the Windows 11 taskbar. Small, quiet, and in the same font as the clock.
+
+![The three rows in the taskbar with the tooltip above them](docs/screenshot.png)
+
+- **Three rows in the taskbar:** `C` is the CPU, `M` the memory, `T` the temperature.
+- **More in the tooltip:** rest the mouse on the numbers, or click them to keep the tooltip open. It adds the CPU clock, graphics card, disk and network.
+- **Colors when it matters:** a line turns amber above 80% and red above 90%. The temperature turns red from 100 °C.
+- **Looks like Windows:** it follows the dark, light and high contrast modes of your taskbar.
+- **Light:** one program of about 250 KB. No driver, no administrator rights, and it never goes online by itself.
+
+## Download
+
+Get the latest version from the [releases page](https://github.com/ALPHA-3000/ALPHA-TaskbarMonitor/releases/latest). You need Windows 11 on a 64-bit Intel or AMD PC.
+
+| File | For whom |
+| --- | --- |
+| `ALPHA-TaskbarMonitor-<version>-Setup.exe` | Most people. Installs for your user account only and appears in the list of installed apps. |
+| `ALPHA-TaskbarMonitor-<version>-Portable.zip` | Nothing to install. Unpack the folder anywhere and start the program. Its settings stay in that folder. |
+
+The downloads are not digitally signed yet, so Windows may show "Windows protected your PC" at the first start. If you downloaded the file from the page above, choose **More info** and then **Run anyway**. You can compare the file with `SHA256SUMS.txt` on the same page:
+
+```powershell
+Get-FileHash .\ALPHA-TaskbarMonitor-1.0-Setup.exe
+```
+
+On PCs with Smart App Control switched on, Windows blocks unsigned programs without this choice.
+
+## Use
+
+- **Rest the mouse on the numbers:** opens the tooltip.
+- **Click:** keeps the tooltip open. Click again, press Esc or click elsewhere to close it.
+- **Double-click:** opens Task Manager. To see its graphs at once, set *Settings > Default start page* in Task Manager to *Performance*.
+- **Right-click:** opens the menu. There you choose the side of the taskbar, Celsius or Fahrenheit, and whether high values get a color.
+
+**It starts with Windows by default.** You can switch that off in the menu with *Start With Windows*.
+
+## Remove
+
+- **Installed version:** Windows *Settings > Apps > Installed apps*. This also removes the settings and the startup entry.
+- **Portable version:** switch off *Start With Windows* in the menu, choose *Exit*, and delete the folder.
+
+## Where the Values Come From
+
+Everything is read from Windows itself, once a second.
+
+| Value | Source |
+| --- | --- |
+| CPU | Busy time of all processors |
+| CPU clock | Average of all cores, next to the number of physical cores |
+| Memory | Physical memory in use |
+| Temperature | The hottest thermal zone that Windows reports, usually the processor |
+| GPU | The busiest engine of the graphics card, as in Task Manager |
+| Disk | Active time of all disks together |
+| Traffic | Up and down together since midnight, while the program was running |
+| Upload, Download | Current speed of the real network adapters. VPN traffic is not counted twice. |
+
+## Good to Know
+
+- **No temperature?** Not every PC reports one to Windows without a special driver. Some report a value that never changes. The program leaves the row out in both cases instead of showing a wrong number.
+- **Several monitors:** the numbers appear on the main taskbar only.
+- **Taskbar icons on the left:** then only the right side has room for the numbers.
+
+A few settings are only in the file `settings.ini`. It is in `%LOCALAPPDATA%\ALPHA-TaskbarMonitor`, or next to the program in the portable version. Exit the program before you edit it.
+
+| Section and key | Meaning |
+| --- | --- |
+| `[Widget]` `LeftMargin=160` | Free space on the left side for the weather button, in pixels at 100% scaling |
+| `[Temperature]` `ThermalZone=` | The end of a thermal zone's name, to use that one instead of the hottest |
+
+## Build It Yourself
+
+You need Visual Studio or its free Build Tools with the C++ workload.
+
+```bat
+build.cmd
+```
+
+This creates `build\ALPHA-TaskbarMonitor.exe` and runs the tests. `package.ps1` also creates the downloads; the setup file needs [Inno Setup](https://jrsoftware.org/isinfo.php). There are no other dependencies.
+
+## License
+
+[MIT](LICENSE)

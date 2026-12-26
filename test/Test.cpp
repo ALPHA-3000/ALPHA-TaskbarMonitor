@@ -151,6 +151,51 @@ static void checkTooltip()
     save(sheet, "tooltip.bmp");
 }
 
+// The picture for the README: docs\screenshot.png is this file, enlarged two times.
+static void drawPicture()
+{
+    constexpr double GB = 1024.0 * 1024 * 1024;
+    Readings now;
+    now.cpu = 43;
+    now.gpu = 12;
+    now.memory = 85;
+    now.celsius = 71;
+    now.disk = 3;
+    now.cores = 16;
+    now.gigahertz = 4.2;
+    now.memoryUsed = 27.1 * GB;
+    now.memoryTotal = 31.8 * GB;
+    now.today = 2.78 * GB;
+    now.up = 6.78 * 1024;
+    now.down = 10.3 * 1024;
+
+    Tooltip tooltip;
+    tooltip.create(GetModuleHandleW(nullptr), nullptr);
+    tooltip.show({900, 900, 960, 932}, 900, 96, Themes::DARK, Format::tooltip(now, {}));
+    UpdateWindow(tooltip.handle());
+    DwmFlush();
+    RECT area{};
+    GetClientRect(tooltip.handle(), &area);
+    const Canvas panel(area.right, area.bottom);
+    PrintWindow(tooltip.handle(), panel.dc, 2 /* PW_RENDERFULLCONTENT */);
+    tooltip.hide();
+    GdiFlush();
+
+    const SIZE size = WidgetDrawing::size(96);
+    Canvas widget(size.cx, size.cy);
+    WidgetDrawing::draw(widget, now, {}, 96, Themes::DARK);
+    Canvas picture(360, panel.height + 76);
+    const int barTop = picture.height - 48;
+    for (int y = 0; y < picture.height; y++)
+        for (int x = 0; x < picture.width; x++)
+            picture.pixels[y * picture.width + x] = y < barTop ? 0x5B7C99 : 0x292929;
+    BitBlt(picture.dc, (picture.width - panel.width) / 2, 12, panel.width, panel.height, panel.dc, 0, 0, SRCCOPY);
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    GdiAlphaBlend(picture.dc, (picture.width - widget.width) / 2, barTop + 8, widget.width, widget.height, widget.dc, 0, 0, widget.width, widget.height, blend);
+    GdiFlush();
+    save(picture, "picture.bmp");
+}
+
 static void checkAbout()
 {
     Canvas sheet(820, 220);
@@ -202,6 +247,7 @@ int main()
     checkWidget();
     checkTooltip();
     checkAbout();
+    drawPicture();
     checkLive();
     printf("%d failed\n", failures);
     return failures == 0 ? 0 : 1;

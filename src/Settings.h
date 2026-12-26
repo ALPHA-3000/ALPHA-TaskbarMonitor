@@ -1,5 +1,5 @@
-// Settings and today's traffic, in %LOCALAPPDATA%\ALPHA-TaskbarMonitor\settings.ini. Starting with Windows is an entry in the
-// user's own Run key and nowhere else.
+// Settings and today's traffic, in %LOCALAPPDATA%\ALPHA-TaskbarMonitor\settings.ini or next to a portable program. Starting
+// with Windows is an entry in the user's own Run key and nowhere else.
 #pragma once
 
 #include <windows.h>
@@ -15,9 +15,21 @@ constexpr wchar_t APP[] = L"ALPHA-TaskbarMonitor";
 constexpr wchar_t RUN_KEY[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t APPROVED_KEY[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run";
 
+inline std::wstring programPath()
+{
+    wchar_t path[MAX_PATH * 4];
+    GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    return path;
+}
+
+// A settings.ini next to the program makes it portable: then everything stays in that folder.
 inline const std::wstring& file()
 {
     static const std::wstring path = [] {
+        const std::wstring program = programPath();
+        const std::wstring portable = program.substr(0, program.find_last_of(L'\\') + 1) + L"settings.ini";
+        if (GetFileAttributesW(portable.c_str()) != INVALID_FILE_ATTRIBUTES)
+            return portable;
         PWSTR folder = nullptr;
         std::wstring result;
         if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &folder)))
@@ -28,7 +40,6 @@ inline const std::wstring& file()
     }();
     return path;
 }
-
 inline std::wstring read(const wchar_t* section, const wchar_t* key, const wchar_t* fallback)
 {
     wchar_t text[256];
@@ -66,13 +77,19 @@ inline int leftMargin() { return _wtoi(read(L"Widget", L"LeftMargin", L"160").c_
 // The end of a thermal zone's name, such as THRM. Empty means the hottest zone.
 inline std::wstring thermalZone() { return read(L"Temperature", L"ThermalZone", L""); }
 
-inline std::wstring ownPath()
-{
-    wchar_t path[MAX_PATH * 4];
-    GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
-    return L"\"" + std::wstring(path) + L"\"";
-}
+// Quoted, as the Run key needs it.
+inline std::wstring ownPath() { return L"\"" + programPath() + L"\""; }
 
+// Started from inside a zip file: Windows unpacks it into the temporary folder, where it is gone later.
+inline bool runsFromTemporaryFolder()
+{
+    wchar_t shortened[MAX_PATH * 4];
+    wchar_t temporary[MAX_PATH * 4];
+    GetTempPathW(ARRAYSIZE(shortened), shortened);
+    if (GetLongPathNameW(shortened, temporary, ARRAYSIZE(temporary)) == 0)
+        return false;
+    return _wcsnicmp(programPath().c_str(), temporary, wcslen(temporary)) == 0;
+}
 // Also off when somebody switched the program off in the startup list of Windows, which keeps the entry.
 inline bool startsWithWindows()
 {
@@ -104,7 +121,7 @@ inline void setStartsWithWindows(bool on)
 // On unless it was switched off in the menu. Runs at every start, so that the entry follows a program that was moved.
 inline void applyStartWithWindows()
 {
-    if (read(L"Program", L"StartWithWindows", L"1") != L"0")
+    if (!runsFromTemporaryFolder() && read(L"Program", L"StartWithWindows", L"1") != L"0")
         writeStartEntry();
 }
 inline DWORD systemSwitch(const wchar_t* key, const wchar_t* name, DWORD fallback)

@@ -1,0 +1,49 @@
+# Builds the downloads from the source on a clean machine of GitHub. A tag such as v1.0 creates a draft release, which a
+# person checks and publishes.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The tag must match the version
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: |
+          if ((Get-Content src\Version.h -Raw) -notmatch 'VERSION_TEXT L"([\d.]+)"' -or "v$($Matches[1])" -ne $env:GITHUB_REF_NAME) {
+            throw "The tag $env:GITHUB_REF_NAME does not match src\Version.h."
+          }
+
+      - name: Build, test and package
+        shell: pwsh
+        run: .\package.ps1
+
+      # Lets everybody check that a download was built here, from this source: gh attestation verify <file> --owner ALPHA-3000
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          subject-path: 'dist/*'
+
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME (Get-ChildItem dist -File).FullName --repo $env:GITHUB_REPOSITORY --draft --generate-notes --title "ALPHA TaskbarMonitor $env:GITHUB_REF_NAME"

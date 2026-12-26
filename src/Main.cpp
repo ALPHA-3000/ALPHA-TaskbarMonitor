@@ -165,8 +165,8 @@ private:
             readTheme();
             return 0;
         case WM_ENDSESSION:
-            if (wParam)
-                sampler.stop(); // Saves today's traffic.
+            if (wParam) // Windows shuts down, or an installer wants to replace the program.
+                DestroyWindow(window);
             return 0;
         case WM_CLOSE:
             DestroyWindow(window);
@@ -205,9 +205,26 @@ private:
 };
 } // namespace
 
-int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
+// "--exit": closes the running program and waits until it is gone. For the installer.
+static int closeRunning()
 {
-    CreateMutexW(nullptr, FALSE, L"Local\\AlphaTaskbarMonitor");
+    const HWND running = FindWindowW(MAIN_CLASS, nullptr);
+    if (running == nullptr)
+        return 0;
+    DWORD id = 0;
+    GetWindowThreadProcessId(running, &id);
+    const HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, id);
+    PostMessageW(running, WM_CLOSE, 0, 0);
+    const bool gone = process == nullptr || WaitForSingleObject(process, 5000) == WAIT_OBJECT_0;
+    if (process != nullptr)
+        CloseHandle(process);
+    return gone ? 0 : 1;
+}
+
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arguments, int)
+{
+    if (wcscmp(arguments, L"--exit") == 0)
+        return closeRunning();    CreateMutexW(nullptr, FALSE, L"Local\\AlphaTaskbarMonitor");
     if (GetLastError() == ERROR_ALREADY_EXISTS)
     {
         // It runs already: show where.

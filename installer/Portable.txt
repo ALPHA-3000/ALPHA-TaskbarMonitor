@@ -1,0 +1,19 @@
+ALPHA TaskbarMonitor - portable version
+
+CPU, memory and temperature in the Windows 11 taskbar.
+
+START
+Unpack this folder to where it should stay, then start ALPHA-TaskbarMonitor.exe.
+It has no window: look for the numbers on the left side of your taskbar.
+Right-click them for the menu.
+
+IT STARTS WITH WINDOWS by default. Switch that off in the menu.
+If you move the folder, start the program once from its new place.
+
+SETTINGS stay in settings.ini in this folder. Do not delete that file, or the
+settings go to your user profile instead.
+
+REMOVE
+Switch off "Start With Windows" in the menu, choose Exit, delete the folder.
+
+More: https://github.com/ALPHA-3000/ALPHA-TaskbarMonitor
