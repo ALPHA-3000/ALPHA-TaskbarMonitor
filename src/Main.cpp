@@ -23,6 +23,7 @@ enum Command
     COMMAND_COLORS,
     COMMAND_START_WITH_WINDOWS,
     COMMAND_TASK_MANAGER,
+    COMMAND_PROJECT_PAGE,
     COMMAND_EXIT
 };
 
@@ -86,7 +87,8 @@ private:
         item(COMMAND_COLORS, L"Color High Values", options.colors ? MF_CHECKED : 0);
         item(COMMAND_START_WITH_WINDOWS, L"Start With Windows", Settings::startsWithWindows() ? MF_CHECKED : 0);
         separator();
-        item(0, PRODUCT_NAME L" " VERSION_TEXT, MF_DISABLED);
+        // Instead of an about window and an update check: new versions, help and the license are on that page.
+        item(COMMAND_PROJECT_PAGE, PRODUCT_NAME L" " VERSION_TEXT L" on GitHub");
         item(COMMAND_EXIT, L"Exit");
 
         POINT mouse{};
@@ -122,6 +124,9 @@ private:
             break;
         case COMMAND_TASK_MANAGER:
             ShellExecuteW(nullptr, nullptr, L"taskmgr.exe", nullptr, nullptr, SW_SHOWNORMAL);
+            break;
+        case COMMAND_PROJECT_PAGE:
+            ShellExecuteW(nullptr, L"open", PROJECT_URL, nullptr, nullptr, SW_SHOWNORMAL);
             break;
         case COMMAND_EXIT:
             DestroyWindow(window);
