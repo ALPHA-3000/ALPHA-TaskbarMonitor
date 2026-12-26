@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The package for the Microsoft Store. store\package.ps1 fills in the {values}. -->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap5="http://schemas.microsoft.com/appx/manifest/uap/windows10/5"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  IgnorableNamespaces="uap uap5 rescap">
+
+  <Identity Name="{IdentityName}" Publisher="{IdentityPublisher}" Version="{Version}" ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>ALPHA TaskbarMonitor</DisplayName>
+    <PublisherDisplayName>{PublisherName}</PublisherDisplayName>
+    <Description>CPU, memory and temperature in the Windows 11 taskbar.</Description>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.22000.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="ALPHA-TaskbarMonitor.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements
+        DisplayName="ALPHA TaskbarMonitor"
+        Description="CPU, memory and temperature in the Windows 11 taskbar."
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+      <Extensions>
+        <!-- On by default, like in the other versions. The TaskId is also in src\StoreStartup.h. -->
+        <uap5:Extension Category="windows.startupTask" Executable="ALPHA-TaskbarMonitor.exe" EntryPoint="Windows.FullTrustApplication">
+          <uap5:StartupTask TaskId="Startup" Enabled="true" DisplayName="ALPHA TaskbarMonitor" />
+        </uap5:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <!-- A normal desktop program: it places its window in the taskbar and reads the counters of Windows. -->
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

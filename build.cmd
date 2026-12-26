@@ -9,8 +9,8 @@ set "PATH=%PATH%;%ProgramFiles(x86)%\Microsoft Visual Studio\Installer"
 call "%VS%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 if not exist build mkdir build
 cd build
-set FLAGS=/nologo /O2 /MT /W4 /EHsc /std:c++17 /utf-8 /DUNICODE /D_UNICODE
-set LIBS=user32.lib gdi32.lib shell32.lib ole32.lib advapi32.lib dwmapi.lib pdh.lib iphlpapi.lib
+set FLAGS=/nologo /O2 /MT /W4 /EHsc /std:c++20 /utf-8 /DUNICODE /D_UNICODE
+set LIBS=user32.lib gdi32.lib shell32.lib ole32.lib advapi32.lib dwmapi.lib pdh.lib iphlpapi.lib windowsapp.lib
 rc /nologo /i ..\res /fo App.res ..\res\App.rc || exit /b 1
 cl %FLAGS% ..\src\Main.cpp App.res /Fe:ALPHA-TaskbarMonitor.exe /link /SUBSYSTEM:WINDOWS /MANIFEST:NO %LIBS% || exit /b 1
 cl %FLAGS% ..\test\Test.cpp App.res /Fe:Test.exe /link /MANIFEST:NO %LIBS% || exit /b 1

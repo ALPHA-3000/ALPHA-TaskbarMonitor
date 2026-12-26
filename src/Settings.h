@@ -8,6 +8,7 @@
 #include <string>
 
 #include "Format.h"
+#include "StoreStartup.h"
 
 namespace Settings
 {
@@ -93,6 +94,8 @@ inline bool runsFromTemporaryFolder()
 // Also off when somebody switched the program off in the startup list of Windows, which keeps the entry.
 inline bool startsWithWindows()
 {
+    if (StoreStartup::available())
+        return StoreStartup::isOn();
     wchar_t value[MAX_PATH * 4]{};
     DWORD size = sizeof(value);
     if (RegGetValueW(HKEY_CURRENT_USER, RUN_KEY, APP, RRF_RT_REG_SZ, nullptr, value, &size) != ERROR_SUCCESS || _wcsicmp(value, ownPath().c_str()) != 0)
@@ -110,6 +113,8 @@ inline void writeStartEntry()
 
 inline void setStartsWithWindows(bool on)
 {
+    if (StoreStartup::available())
+        return StoreStartup::set(on);
     write(L"Program", L"StartWithWindows", on ? L"1" : L"0");
     RegDeleteKeyValueW(HKEY_CURRENT_USER, APPROVED_KEY, APP);
     if (on)
@@ -121,6 +126,8 @@ inline void setStartsWithWindows(bool on)
 // On unless it was switched off in the menu. Runs at every start, so that the entry follows a program that was moved.
 inline void applyStartWithWindows()
 {
+    if (StoreStartup::available())
+        return; // Its manifest has switched it on.
     if (!runsFromTemporaryFolder() && read(L"Program", L"StartWithWindows", L"1") != L"0")
         writeStartEntry();
 }
