@@ -1,0 +1,109 @@
+// Settings and today's traffic, in %LOCALAPPDATA%\ALPHA-TaskbarMonitor\settings.ini. Starting with Windows is an entry in the
+// user's own Run key and nowhere else.
+#pragma once
+
+#include <windows.h>
+#include <shlobj.h>
+
+#include <string>
+
+#include "Format.h"
+
+namespace Settings
+{
+constexpr wchar_t APP[] = L"ALPHA-TaskbarMonitor";
+constexpr wchar_t RUN_KEY[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+
+inline const std::wstring& file()
+{
+    static const std::wstring path = [] {
+        PWSTR folder = nullptr;
+        std::wstring result;
+        if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &folder)))
+            result = std::wstring(folder) + L"\\" + APP;
+        CoTaskMemFree(folder);
+        CreateDirectoryW(result.c_str(), nullptr);
+        return result + L"\\settings.ini";
+    }();
+    return path;
+}
+
+inline std::wstring read(const wchar_t* section, const wchar_t* key, const wchar_t* fallback)
+{
+    wchar_t text[256];
+    GetPrivateProfileStringW(section, key, fallback, text, ARRAYSIZE(text), file().c_str());
+    return text;
+}
+
+inline void write(const wchar_t* section, const wchar_t* key, const std::wstring& value)
+{
+    WritePrivateProfileStringW(section, key, value.c_str(), file().c_str());
+}
+
+inline bool onLeft() { return read(L"Widget", L"Position", L"Left") != L"Right"; }
+inline void setOnLeft(bool left) { write(L"Widget", L"Position", left ? L"Left" : L"Right"); }
+
+// True once, on the first start.
+inline bool firstStart()
+{
+    const bool first = read(L"Program", L"Started", L"0") == L"0";
+    if (first)
+        write(L"Program", L"Started", L"1");
+    return first;
+}
+
+inline Options options()
+{
+    return {read(L"Widget", L"TemperatureUnit", L"Celsius") == L"Fahrenheit", read(L"Widget", L"ColorHighValues", L"1") != L"0"};
+}
+inline void setFahrenheit(bool on) { write(L"Widget", L"TemperatureUnit", on ? L"Fahrenheit" : L"Celsius"); }
+inline void setColors(bool on) { write(L"Widget", L"ColorHighValues", on ? L"1" : L"0"); }
+
+// Free pixels at the left end of the taskbar, at 100% scaling: room for the weather button of Windows.
+inline int leftMargin() { return _wtoi(read(L"Widget", L"LeftMargin", L"160").c_str()); }
+
+// The end of a thermal zone's name, such as THRM. Empty means the hottest zone.
+inline std::wstring thermalZone() { return read(L"Temperature", L"ThermalZone", L""); }
+
+inline std::wstring ownPath()
+{
+    wchar_t path[MAX_PATH * 4];
+    GetModuleFileNameW(nullptr, path, ARRAYSIZE(path));
+    return L"\"" + std::wstring(path) + L"\"";
+}
+
+inline bool startsWithWindows()
+{
+    wchar_t value[MAX_PATH * 4]{};
+    DWORD size = sizeof(value);
+    return RegGetValueW(HKEY_CURRENT_USER, RUN_KEY, APP, RRF_RT_REG_SZ, nullptr, value, &size) == ERROR_SUCCESS
+        && _wcsicmp(value, ownPath().c_str()) == 0;
+}
+
+inline void setStartsWithWindows(bool on)
+{
+    if (on)
+    {
+        const std::wstring path = ownPath();
+        RegSetKeyValueW(HKEY_CURRENT_USER, RUN_KEY, APP, REG_SZ, path.c_str(), static_cast<DWORD>((path.size() + 1) * sizeof(wchar_t)));
+    }
+    else
+        RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN_KEY, APP);
+}
+
+inline DWORD systemSwitch(const wchar_t* key, const wchar_t* name, DWORD fallback)
+{
+    DWORD value = 0;
+    DWORD size = sizeof(value);
+    return RegGetValueW(HKEY_CURRENT_USER, key, name, RRF_RT_REG_DWORD, nullptr, &value, &size) == ERROR_SUCCESS ? value : fallback;
+}
+
+inline bool lightTaskbar()
+{
+    return systemSwitch(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"SystemUsesLightTheme", 0) != 0;
+}
+
+constexpr wchar_t TASKBAR_KEY[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
+inline bool taskbarIconsCentered() { return systemSwitch(TASKBAR_KEY, L"TaskbarAl", 1) != 0; }
+inline bool weatherShown() { return systemSwitch(TASKBAR_KEY, L"TaskbarDa", 1) != 0; }
+} // namespace Settings

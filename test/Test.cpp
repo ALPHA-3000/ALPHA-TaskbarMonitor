@@ -1,0 +1,178 @@
+// Checks the number format, the drawing at several scalings and one live reading of every value.
+// Writes the pictures widget.bmp and tooltip.bmp to look at.
+#include "../src/Sampler.h"
+
+#include "../src/Drawing.h"
+#include "../src/Format.h"
+#include "../src/Tooltip.h"
+
+#include <cstdio>
+
+static int failures = 0;
+
+static void check(bool good, const char* what)
+{
+    if (!good)
+        failures++;
+    printf("%s  %s\n", good ? "ok  " : "FAIL", what);
+}
+
+static void save(const Canvas& canvas, const char* path)
+{
+    BITMAPINFOHEADER header{sizeof(BITMAPINFOHEADER), canvas.width, -canvas.height, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+    const DWORD size = static_cast<DWORD>(canvas.width * canvas.height * 4);
+    BITMAPFILEHEADER file{0x4D42, 54 + size, 0, 0, 54};
+    FILE* out = nullptr;
+    if (fopen_s(&out, path, "wb") != 0)
+        return;
+    fwrite(&file, sizeof(file), 1, out);
+    fwrite(&header, sizeof(header), 1, out);
+    fwrite(canvas.pixels, size, 1, out);
+    fclose(out);
+}
+
+static void checkFormat()
+{
+    const double KB = 1024, MB = KB * 1024, GB = MB * 1024;
+    check(Format::bytes(0) == L"0.00 KB" && Format::bytes(5.05 * KB) == L"5.05 KB" && Format::bytes(9.996 * KB) == L"10.0 KB", "small amounts");
+    check(Format::bytes(99.96 * KB) == L"100 KB" && Format::bytes(999.4 * KB) == L"999 KB" && Format::bytes(999.6 * KB) == L"0.98 MB", "change of unit");
+    check(Format::bytes(125.71 * MB) == L"126 MB" && Format::bytes(1.25 * GB, L"/s") == L"1.25 GB/s", "large amounts");
+    check(Format::clock(16, 3) == L"16x 3.0GHz" && Format::clock(16, 0).empty() && Format::clock(0, 3) == L"3.0GHz", "clock");
+    Readings now;
+    check(Format::tooltip(now, {}).size() == 7, "no temperature row without a sensor");
+    now.celsius = 88;
+    const auto rows = Format::tooltip(now, {});
+    check(rows.size() == 8 && rows[3].value == L"88\u00B0C" && rows[0].value == L"--", "temperature row, unknown value");
+}
+
+static void checkLevels()
+{
+    check(Format::percentLevel(80) == Level::Normal && Format::percentLevel(81) == Level::High && Format::percentLevel(90) == Level::High
+        && Format::percentLevel(91) == Level::Critical && Format::percentLevel(NO_VALUE) == Level::Normal, "amber above 80%, red above 90%");
+    check(Format::temperatureLevel(99) == Level::Normal && Format::temperatureLevel(100) == Level::Critical, "temperature red from 100 degrees, no amber");
+    const Options fahrenheit{true, true};
+    check(Format::temperature(0, fahrenheit) == 32 && Format::temperature(91, fahrenheit) == 196 && Format::temperature(100, fahrenheit) == 212
+        && Format::temperature(NO_VALUE, fahrenheit) == NO_VALUE && Format::temperature(91, {}) == 91, "Fahrenheit");
+    Readings hot;
+    hot.cpu = 95;
+    hot.celsius = 101;
+    const auto colored = Format::tooltip(hot, fahrenheit);
+    const auto plain = Format::tooltip(hot, {false, false});
+    check(colored[0].level == Level::Critical && colored[3].level == Level::Critical && colored[3].value == L"214\u00B0F", "tooltip with colors");
+    check(plain[0].level == Level::Normal && plain[3].level == Level::Normal, "tooltip in a single color");
+}
+
+static void checkWidget()
+{
+    Readings usual;
+    usual.cpu = 7;
+    usual.memory = 67;
+    usual.celsius = 93;
+    Readings longest;
+    longest.cpu = 95;
+    longest.memory = 85;
+    longest.celsius = 100;
+    Readings noSensor = usual;
+    noSensor.celsius = NO_VALUE;
+
+    Canvas sheet(560, 220);
+    std::fill(sheet.pixels, sheet.pixels + sheet.width * sheet.height, 0x292929);
+    int top = 4;
+    for (const int dpi : {96, 120, 144, 192})
+    {
+        const SIZE size = WidgetDrawing::size(dpi);
+        int left = 4;
+        bool fits = true;
+        for (const Readings& now : {usual, longest, noSensor, Readings{}})
+        {
+            Canvas canvas(size.cx, size.cy);
+            WidgetDrawing::draw(canvas, now, {now.celsius == 100, true}, dpi, Themes::DARK);
+            const int padding = MulDiv(WidgetDrawing::PADDING, dpi, 96);
+            for (int y = 0; y < size.cy; y++)
+                for (int x = 0; x < size.cx; x++)
+                {
+                    const DWORD pixel = canvas.pixels[y * size.cx + x];
+                    const DWORD alpha = pixel >> 24;
+                    const bool edge = y == 0 || y == size.cy - 1 || x < padding - 1 || x > size.cx - padding;
+                    if (alpha == 0 || (edge && alpha > 1))
+                        fits = false;
+                    const DWORD under = 0x29 * (255 - alpha) / 255; // The taskbar shining through.
+                    if (top + y < sheet.height && left + x < sheet.width)
+                        sheet.pixels[(top + y) * sheet.width + left + x] = (pixel & 0xFFFFFF) + under * 0x010101;
+                }
+            left += size.cx + 8;
+        }
+        char what[64];
+        sprintf_s(what, "widget at %d%%: %ld x %ld, text inside, no holes", dpi * 100 / 96, size.cx, size.cy);
+        check(fits, what);
+        top += size.cy + 6;
+    }
+    save(sheet, "widget.bmp");
+}
+
+static void checkTooltip()
+{
+    Readings now;
+    now.cpu = 95;
+    now.gpu = 4;
+    now.memory = 85;
+    now.celsius = 100;
+    now.disk = 3;
+    now.cores = 16;
+    now.gigahertz = 4.2;
+    now.memoryUsed = 77.8 * 1024 * 1024 * 1024;
+    now.memoryTotal = 123.65 * 1024 * 1024 * 1024;
+    now.today = 2.78 * 1024 * 1024 * 1024;
+    now.up = 6.78 * 1024;
+    now.down = 10.3 * 1024;
+    Canvas sheet(400, 200);
+    Tooltip tooltip;
+    tooltip.create(GetModuleHandleW(nullptr), nullptr);
+    int left = 0;
+    for (const bool light : {false, true})
+    {
+        tooltip.show({900, 900, 960, 932}, 900, 96, light ? Themes::LIGHT : Themes::DARK, Format::tooltip(now, {}));
+        UpdateWindow(tooltip.handle());
+        DwmFlush();
+        RECT area{};
+        GetClientRect(tooltip.handle(), &area);
+        const Canvas canvas(area.right, area.bottom);
+        PrintWindow(tooltip.handle(), canvas.dc, 2 /* PW_RENDERFULLCONTENT */);
+        BitBlt(sheet.dc, left, 0, area.right, area.bottom, canvas.dc, 0, 0, SRCCOPY);
+        left += area.right + 10;
+    }
+    tooltip.hide();
+    GdiFlush();
+    check(left > 200, "tooltip drawn, dark and light");
+    save(sheet, "tooltip.bmp");
+}
+
+static void checkLive()
+{
+    Sampler sampler;
+    HANDLE ready = CreateEventW(nullptr, FALSE, FALSE, nullptr);
+    sampler.start([&] { SetEvent(ready); });
+    for (int i = 0; i < 4; i++)
+        WaitForSingleObject(ready, 10000);
+    const Readings now = sampler.latest();
+    sampler.stop();
+    for (const TooltipRow& row : Format::tooltip(now, {}))
+        printf("      %ls %ls %ls\n", row.label.c_str(), row.detail.c_str(), row.value.c_str());
+    check(now.cpu >= 0 && now.cpu <= 100, "live: CPU");
+    check(now.memory > 0 && now.memory <= 100 && now.memoryUsed < now.memoryTotal, "live: memory");
+    check(now.cores > 0 && now.gigahertz > 0.1 && now.gigahertz < 10, "live: cores and clock");
+    check(now.disk >= 0 && now.disk <= 100, "live: disk");
+    check(now.up >= 0 && now.down >= 0 && now.today >= 0, "live: network");
+}
+
+int main()
+{
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    checkFormat();
+    checkLevels();
+    checkWidget();
+    checkTooltip();
+    checkLive();
+    printf("%d failed\n", failures);
+    return failures == 0 ? 0 : 1;
+}

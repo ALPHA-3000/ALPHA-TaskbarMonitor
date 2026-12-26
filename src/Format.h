@@ -1,0 +1,115 @@
+// The values, and how they are written.
+#pragma once
+
+#include <cwchar>
+#include <string>
+#include <vector>
+
+constexpr int NO_VALUE = -1;
+
+struct Readings
+{
+    int cpu = NO_VALUE;     // Percent, as all the values below unless noted.
+    int memory = NO_VALUE;
+    int gpu = NO_VALUE;
+    int disk = NO_VALUE;
+    int celsius = NO_VALUE; // Stays NO_VALUE on a PC that reports no temperature.
+    int cores = 0;          // Physical cores, not threads.
+    double gigahertz = 0;   // Average of all cores.
+    double memoryUsed = 0;  // Bytes.
+    double memoryTotal = 0; // Bytes.
+    double up = 0;          // Bytes per second.
+    double down = 0;        // Bytes per second.
+    double today = 0;       // Bytes, up and down together, since midnight.
+};
+
+// What the user can choose about the way values are shown.
+struct Options
+{
+    bool fahrenheit = false;
+    bool colors = true;
+};
+
+enum class Level
+{
+    Normal,
+    High,    // Amber.
+    Critical // Red.
+};
+
+struct TooltipRow
+{
+    std::wstring label;
+    std::wstring value;
+    Level level = Level::Normal;    std::wstring detail; // Left of a percentage, always at the same place, however many digits that has.
+};
+
+namespace Format
+{
+// Compared with the whole number on the screen, so that a color never contradicts the number next to it.
+inline Level percentLevel(int percent) { return percent > 90 ? Level::Critical : percent > 80 ? Level::High : Level::Normal; }
+
+// No amber: processors work at 80 to 95 degrees under load by design. Windows does not tell the limit of the processor
+// without administrator rights; AMD and Intel name 100 degrees or a little more for most of theirs.
+inline Level temperatureLevel(int celsius) { return celsius >= 100 ? Level::Critical : Level::Normal; }
+
+inline int temperature(int celsius, const Options& options)
+{
+    return celsius == NO_VALUE || !options.fahrenheit ? celsius : (celsius * 9 + 2) / 5 + 32;
+}
+// Three digits at most: 5.05, 21.9, 126.
+inline std::wstring number(double value)
+{
+    wchar_t text[32];
+    swprintf_s(text, value < 9.995 ? L"%.2f" : value < 99.95 ? L"%.1f" : L"%.0f", value);
+    return text;
+}
+
+inline std::wstring bytes(double count, const wchar_t* suffix = L"")
+{
+    constexpr const wchar_t* UNITS[] = {L" KB", L" MB", L" GB", L" TB"};
+    double value = count / 1024;
+    int unit = 0;
+    while (value >= 999.5 && unit < 3)
+    {
+        value /= 1024;
+        unit++;
+    }
+    return number(value) + UNITS[unit] + suffix;
+}
+
+inline std::wstring whole(int value, const wchar_t* unit)
+{
+    return value == NO_VALUE ? L"--" : std::to_wstring(value) + unit;
+}
+
+// "16x 3.0GHz", or nothing when the clock cannot be read.
+inline std::wstring clock(int cores, double gigahertz)
+{
+    if (gigahertz <= 0)
+        return L"";
+    wchar_t text[32];
+    swprintf_s(text, L"%.1fGHz", gigahertz);
+    return (cores > 0 ? std::to_wstring(cores) + L"x " : L"") + text;
+}
+
+inline std::vector<TooltipRow> tooltip(const Readings& now, const Options& options)
+{
+    constexpr double GB = 1024.0 * 1024 * 1024;
+    std::vector<TooltipRow> rows{
+        {L"CPU:", whole(now.cpu, L"%"), percentLevel(now.cpu), clock(now.cores, now.gigahertz)},
+        {L"GPU:", whole(now.gpu, L"%"), percentLevel(now.gpu)},
+        {L"Memory:", number(now.memoryUsed / GB) + L" / " + number(now.memoryTotal / GB) + L" GB", percentLevel(now.memory)},
+    };
+    if (now.celsius != NO_VALUE)
+        rows.push_back({L"Temperature:", whole(temperature(now.celsius, options), options.fahrenheit ? L"\u00B0F" : L"\u00B0C"), temperatureLevel(now.celsius)});
+    rows.push_back({L"Disk:", whole(now.disk, L"%"), percentLevel(now.disk)});
+    rows.push_back({L"Traffic:", bytes(now.today)});
+    rows.push_back({L"Upload:", bytes(now.up, L"/s")});
+    rows.push_back({L"Download:", bytes(now.down, L"/s")});
+    if (!options.colors)
+        for (TooltipRow& row : rows)
+            row.level = Level::Normal;
+    return rows;
+}
+} // namespace Format

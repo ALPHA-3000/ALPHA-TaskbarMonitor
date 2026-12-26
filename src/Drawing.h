@@ -1,0 +1,161 @@
+// Draws the rows of the widget into a picture with transparency.
+#pragma once
+
+#include <windows.h>
+
+#include <cmath>
+#include <string>
+#include <vector>
+
+#include "Format.h"
+#include "Theme.h"
+
+// The system font of the Windows 11 taskbar, in the size of its clock.
+constexpr wchar_t FONT_NAME[] = L"Segoe UI Variable Small";
+constexpr int FONT_SIZE = 12;
+
+inline HFONT createFont(int dpi, int weight = FW_NORMAL)
+{
+    return CreateFontW(-MulDiv(FONT_SIZE, dpi, 96), 0, 0, 0, weight, FALSE, FALSE, FALSE, DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+        CLIP_DEFAULT_PRECIS, ANTIALIASED_QUALITY, DEFAULT_PITCH | FF_DONTCARE, FONT_NAME);
+}
+
+inline int textWidth(HDC dc, const std::wstring& text)
+{
+    SIZE size{};
+    GetTextExtentPoint32W(dc, text.c_str(), static_cast<int>(text.size()), &size);
+    return size.cx;
+}
+
+// A picture in memory that GDI can draw into.
+class Canvas
+{
+public:
+    Canvas(int width, int height) : width(width), height(height), dc(CreateCompatibleDC(nullptr))
+    {
+        BITMAPINFO info{};
+        info.bmiHeader = {sizeof(BITMAPINFOHEADER), width, -height, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+        bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, reinterpret_cast<void**>(&pixels), nullptr, 0);
+        previous = SelectObject(dc, bitmap);
+    }
+
+    ~Canvas()
+    {
+        SelectObject(dc, previous);
+        DeleteObject(bitmap);
+        DeleteDC(dc);
+    }
+
+    Canvas(const Canvas&) = delete;
+    Canvas& operator=(const Canvas&) = delete;
+
+    const int width;
+    const int height;
+    const HDC dc;
+    DWORD* pixels = nullptr;
+
+private:
+    HBITMAP bitmap = nullptr;
+    HGDIOBJ previous = nullptr;
+};
+
+namespace WidgetDrawing
+{
+// Sizes in pixels at 100% scaling.
+constexpr int HEIGHT = 32;
+constexpr int PADDING = 8;   // Left and right, part of the area that reacts to the mouse.
+constexpr int COLON_GAP = 2; // Between the colon and a two-digit number.
+constexpr double CAP_HEIGHT = 0.7; // Height of a digit, as a share of the font size.
+
+inline int columnsWidth(HDC dc, int dpi)
+{
+    return textWidth(dc, L"M") + textWidth(dc, L":") + MulDiv(COLON_GAP, dpi, 96) + 2 * textWidth(dc, L"0") + textWidth(dc, L"%");
+}
+
+inline SIZE size(int dpi)
+{
+    const HDC dc = CreateCompatibleDC(nullptr);
+    const HFONT font = createFont(dpi);
+    const HGDIOBJ previous = SelectObject(dc, font);
+    const SIZE result{columnsWidth(dc, dpi) + 2 * MulDiv(PADDING, dpi, 96), MulDiv(HEIGHT, dpi, 96)};
+    SelectObject(dc, previous);
+    DeleteObject(font);
+    DeleteDC(dc);
+    return result;
+}
+
+// Where the visible shape of a character has its middle, measured from the point it is drawn at.
+inline double inkMiddle(HDC dc, wchar_t character)
+{
+    GLYPHMETRICS metrics{};
+    const MAT2 identity{{0, 1}, {0, 0}, {0, 0}, {0, 1}};
+    if (GetGlyphOutlineW(dc, character, GGO_METRICS, &metrics, 0, nullptr, &identity) == GDI_ERROR)
+        return textWidth(dc, std::wstring(1, character)) / 2.0;
+    return metrics.gmptGlyphOrigin.x + metrics.gmBlackBoxX / 2.0;
+}
+
+// Four columns: the letter centered below "M", the colon, the number aligned right, the unit centered below "%".
+// The picture is in the format of UpdateLayeredWindow: premultiplied, with the transparency in the top byte.
+inline void draw(Canvas& canvas, const Readings& now, const Options& options, int dpi, const Theme& theme)
+{
+    const HDC dc = canvas.dc;
+    std::fill(canvas.pixels, canvas.pixels + canvas.width * canvas.height, 0);
+    const HFONT font = createFont(dpi);
+    const HGDIOBJ previousFont = SelectObject(dc, font);
+    SetBkMode(dc, TRANSPARENT);
+    SetTextColor(dc, RGB(255, 255, 255));
+
+    struct Row
+    {
+        wchar_t letter;
+        int value;
+        wchar_t unit;
+        Level level;
+    };
+    std::vector<Row> rows{{L'C', now.cpu, L'%', Format::percentLevel(now.cpu)}, {L'M', now.memory, L'%', Format::percentLevel(now.memory)}};
+    if (now.celsius != NO_VALUE)
+        rows.push_back({L'T', Format::temperature(now.celsius, options), options.fahrenheit ? L'F' : L'C', Format::temperatureLevel(now.celsius)});
+
+    // Whole pixels, so that the rows are equally far apart.
+    const int left = MulDiv(PADDING, dpi, 96);
+    const int unitLeft = left + columnsWidth(dc, dpi) - textWidth(dc, L"%");
+    const int pitch = static_cast<int>(std::lround(canvas.height / 3.0));
+    const int digits = static_cast<int>(std::lround(CAP_HEIGHT * MulDiv(FONT_SIZE, dpi, 96)));
+    std::vector<COLORREF> colors(canvas.height, theme.text); // For every line of pixels.
+    int baseline = (canvas.height - (static_cast<int>(rows.size()) - 1) * pitch - digits) / 2 + digits;
+    for (const Row& row : rows)
+    {
+        const auto write = [&](int x, const std::wstring& text) { ExtTextOutW(dc, x, baseline, 0, nullptr, text.c_str(), static_cast<UINT>(text.size()), nullptr); };
+        const auto centered = [&](int x, wchar_t widest, wchar_t character) {
+            // Halves go down: rounding them up puts C and T one pixel too far right.
+            write(x + static_cast<int>(std::ceil(inkMiddle(dc, widest) - inkMiddle(dc, character) - 0.5)), std::wstring(1, character));
+        };
+        SetTextAlign(dc, TA_LEFT | TA_BASELINE);
+        centered(left, L'M', row.letter);
+        write(left + textWidth(dc, L"M"), L":");
+        const std::wstring number = row.value == NO_VALUE ? L"--" : std::to_wstring(row.value);
+        const bool wide = number.size() > 2; // 100 takes the place of the unit.
+        if (row.value != NO_VALUE && !wide)
+            centered(unitLeft, L'%', row.unit);
+        SetTextAlign(dc, TA_RIGHT | TA_BASELINE);
+        write(wide ? unitLeft + textWidth(dc, L"0") : unitLeft, number);
+        if (options.colors)
+            for (int y = (std::max)(0, baseline - digits - 1); y <= (std::min)(canvas.height - 1, baseline + 1); y++)
+                colors[y] = theme.of(row.level);
+        baseline += pitch;
+    }
+    SelectObject(dc, previousFont);
+    DeleteObject(font);
+    GdiFlush();
+
+    // White text on black is the coverage of each pixel. At least 1 of 255, or the mouse would fall through the gaps.
+    for (int i = 0; i < canvas.width * canvas.height; i++)
+    {
+        const DWORD coverage = canvas.pixels[i] & 0xFF;
+        const COLORREF color = colors[i / canvas.width];
+        const auto channel = [&](DWORD full) { return full * coverage / 255; };
+        canvas.pixels[i] = ((std::max)(coverage, 1ul) << 24) | (channel(GetRValue(color)) << 16) | (channel(GetGValue(color)) << 8)
+            | channel(GetBValue(color));
+    }
+}
+} // namespace WidgetDrawing

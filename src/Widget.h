@@ -1,0 +1,206 @@
+// The window inside the taskbar. It is a child of the taskbar, so it moves, hides and disappears together with it.
+#pragma once
+
+#include <windows.h>
+#include <windowsx.h>
+
+#include "Drawing.h"
+#include "Format.h"
+#include "Settings.h"
+#include "Tooltip.h"
+
+constexpr UINT WM_WIDGET_MENU = WM_APP + 2;
+
+class Widget
+{
+public:
+    void initialize(HINSTANCE module, HWND owner)
+    {
+        instance = module;
+        controller = owner;
+        WNDCLASSW type{};
+        type.style = CS_DBLCLKS;
+        type.lpfnWndProc = procedure;
+        type.hInstance = instance;
+        type.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+        type.lpszClassName = L"AlphaTaskbarMonitorWidget";
+        RegisterClassW(&type);
+        tooltip.create(instance, controller);
+    }
+
+    // Shows new values. Creates the window when there is none, as at the start and after a restart of Windows Explorer.
+    void update(const Readings& now, const Options& chosen, const Theme& colors)
+    {
+        readings = now;
+        options = chosen;
+        theme = colors;
+        if (!attach())
+            return;
+        place();
+        redraw();
+        if (tooltip.visible())
+            tooltip.update(Format::tooltip(readings, options));
+    }
+
+    void hideTooltip()
+    {
+        dismissed = true;
+        tooltip.hide();
+    }
+
+    // Opens the tooltip by itself, with a line on how to go on. For the first start, and when the program is started a
+    // second time because somebody is looking for it.
+    void introduce()
+    {
+        if (window == nullptr || !IsWindowVisible(window))
+            return;
+        tooltip.setHint(L"Right-Click for Options");
+        dismissed = false;
+        showTooltip();
+        tooltip.pin();
+    }
+
+    bool hasTemperature() const { return readings.celsius != NO_VALUE; }
+    bool placed() const { return window != nullptr && IsWindowVisible(window); }
+
+    void destroy()    {
+        if (IsWindow(window))
+            DestroyWindow(window);
+        window = nullptr;
+    }
+
+private:
+    static constexpr DWORD HOVER_MS = 400;
+
+    bool attach()
+    {
+        if (window != nullptr && IsWindow(window))
+            return true;
+        tooltip.hide();
+        taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
+        if (taskbar == nullptr)
+            return false;
+        window = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE, L"AlphaTaskbarMonitorWidget", L"ALPHA TaskbarMonitor", WS_CHILD, 0, 0, 0, 0, taskbar,
+            nullptr, instance, this);
+        area = {};
+        return window != nullptr;
+    }
+
+    void place()
+    {
+        dpi = static_cast<int>(GetDpiForWindow(taskbar));
+        const SIZE size = WidgetDrawing::size(dpi);
+        RECT bar{};
+        GetWindowRect(taskbar, &bar);
+        // With its icons on the left, the taskbar has no room there.
+        const bool left = Settings::onLeft() && Settings::taskbarIconsCentered();
+        int x = MulDiv(2 + (Settings::weatherShown() ? Settings::leftMargin() : 0), dpi, 96);
+        if (!left)
+        {
+            RECT tray{};
+            const HWND notifications = FindWindowExW(taskbar, nullptr, L"TrayNotifyWnd", nullptr);
+            if (notifications == nullptr || !GetWindowRect(notifications, &tray) || tray.right <= tray.left)
+                return;
+            x = tray.left - bar.left - size.cx;
+        }
+        const RECT wanted{x, (bar.bottom - bar.top - size.cy) / 2, x + size.cx, (bar.bottom - bar.top + size.cy) / 2};
+        if (EqualRect(&wanted, &area) && IsWindowVisible(window))
+            return;
+        area = wanted;
+        SetWindowPos(window, HWND_TOP, area.left, area.top, size.cx, size.cy, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    }
+
+    void redraw()
+    {
+        SIZE size{area.right - area.left, area.bottom - area.top};
+        if (size.cx <= 0)
+            return;
+        Canvas canvas(size.cx, size.cy);
+        WidgetDrawing::draw(canvas, readings, options, dpi, theme);
+        POINT origin{};
+        BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        UpdateLayeredWindow(window, nullptr, nullptr, &size, canvas.dc, &origin, 0, &blend, ULW_ALPHA);
+    }
+
+    void showTooltip()
+    {
+        if (dismissed)
+            return;
+        RECT target{};
+        RECT bar{};
+        GetWindowRect(window, &target);
+        GetWindowRect(taskbar, &bar);
+        tooltip.show(target, bar.top, dpi, theme, Format::tooltip(readings, options));
+    }
+
+    LRESULT handle(UINT message, WPARAM wParam, LPARAM lParam)
+    {
+        switch (message)
+        {
+        case WM_MOUSEMOVE:
+            if (!tracking)
+            {
+                TRACKMOUSEEVENT track{sizeof(TRACKMOUSEEVENT), TME_HOVER | TME_LEAVE, window, HOVER_MS};
+                tracking = TrackMouseEvent(&track) != FALSE;
+            }
+            return 0;
+        case WM_MOUSEHOVER:
+            showTooltip();
+            return 0;
+        case WM_MOUSELEAVE:
+            tracking = false;
+            dismissed = false;
+            if (!tooltip.pinned())
+                tooltip.hide();
+            return 0;
+        case WM_LBUTTONDOWN:
+            if (tooltip.pinned())
+                hideTooltip();
+            else
+            {
+                dismissed = false;
+                if (!tooltip.visible())
+                    showTooltip();
+                tooltip.pin();
+            }
+            return 0;
+        case WM_RBUTTONDOWN:
+            hideTooltip();
+            return 0;
+        case WM_LBUTTONDBLCLK:
+            hideTooltip();            ShellExecuteW(nullptr, nullptr, L"taskmgr.exe", nullptr, nullptr, SW_SHOWNORMAL);
+            return 0;
+        case WM_RBUTTONUP:
+            PostMessageW(controller, WM_WIDGET_MENU, 0, 0);
+            return 0;
+        case WM_MOUSEACTIVATE:
+            return MA_NOACTIVATE;
+        }
+        return DefWindowProcW(window, message, wParam, lParam);
+    }
+
+    static LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+    {
+        if (message == WM_NCCREATE)
+        {
+            auto* created = static_cast<Widget*>(reinterpret_cast<CREATESTRUCTW*>(lParam)->lpCreateParams);
+            created->window = window;
+            SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(created));
+        }
+        auto* self = reinterpret_cast<Widget*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+        return self != nullptr ? self->handle(message, wParam, lParam) : DefWindowProcW(window, message, wParam, lParam);
+    }
+
+    HINSTANCE instance = nullptr;
+    HWND controller = nullptr;
+    HWND taskbar = nullptr;
+    HWND window = nullptr;
+    Tooltip tooltip;
+    Readings readings;
+    Options options;
+    RECT area{};
+    int dpi = 96;
+    Theme theme = Themes::DARK;
+    bool tracking = false;
+    bool dismissed = false;
+};

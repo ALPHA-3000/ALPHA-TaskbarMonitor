@@ -1,0 +1,215 @@
+// ALPHA TaskbarMonitor: CPU, memory and temperature in the Windows 11 taskbar.
+//
+// A hidden window owns everything: it receives the new values from the sampling thread, the menu and the messages of
+// Windows. The visible part is in Widget.h.
+#include "Sampler.h" // First: it brings winsock2.h, which must come before windows.h.
+
+#include "Settings.h"
+#include "Version.h"
+#include "Widget.h"
+
+namespace
+{
+constexpr UINT WM_NEW_READINGS = WM_APP + 1;
+constexpr UINT WM_INTRODUCE = WM_APP + 3;
+constexpr wchar_t MAIN_CLASS[] = L"AlphaTaskbarMonitor";
+
+enum Command
+{
+    COMMAND_LEFT = 1,
+    COMMAND_RIGHT,
+    COMMAND_CELSIUS,
+    COMMAND_FAHRENHEIT,
+    COMMAND_COLORS,
+    COMMAND_START_WITH_WINDOWS,
+    COMMAND_TASK_MANAGER,
+    COMMAND_EXIT
+};
+
+class Program
+{
+public:
+    int run(HINSTANCE instance)
+    {
+        taskbarCreated = RegisterWindowMessageW(L"TaskbarCreated");
+        WNDCLASSW type{};
+        type.lpfnWndProc = procedure;
+        type.hInstance = instance;
+        type.lpszClassName = MAIN_CLASS;
+        RegisterClassW(&type);
+        window = CreateWindowExW(WS_EX_TOOLWINDOW, type.lpszClassName, L"ALPHA TaskbarMonitor", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, instance, this);
+        if (window == nullptr)
+            return 1;
+        readTheme();
+        widget.initialize(instance, window);
+        sampler.start([target = window] { PostMessageW(target, WM_NEW_READINGS, 0, 0); });
+
+        MSG message{};
+        while (GetMessageW(&message, nullptr, 0, 0) > 0)
+        {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+        return 0;
+    }
+
+private:
+    void readTheme()
+    {
+        theme = Themes::current();
+        Themes::applyToMenus(theme.dark);
+    }
+
+    void showMenu()
+    {
+        const bool left = Settings::onLeft();
+        const bool centered = Settings::taskbarIconsCentered();
+        const HMENU menu = CreatePopupMenu();
+        const auto item = [&](UINT_PTR command, const wchar_t* text, UINT state = 0) { AppendMenuW(menu, MF_STRING | state, command, text); };
+        const auto separator = [&] { AppendMenuW(menu, MF_SEPARATOR, 0, nullptr); };
+        item(COMMAND_TASK_MANAGER, L"Task Manager");
+        SetMenuDefaultItem(menu, COMMAND_TASK_MANAGER, FALSE); // Bold: what a double click does.
+        separator();
+        // With the taskbar icons on the left, only the right side has room.
+        item(COMMAND_LEFT, L"Left Side", centered ? 0 : MF_GRAYED);
+        item(COMMAND_RIGHT, L"Right Side");
+        CheckMenuRadioItem(menu, COMMAND_LEFT, COMMAND_RIGHT, left && centered ? COMMAND_LEFT : COMMAND_RIGHT, MF_BYCOMMAND);
+        separator();
+        if (widget.hasTemperature())
+        {
+            item(COMMAND_CELSIUS, L"Celsius");
+            item(COMMAND_FAHRENHEIT, L"Fahrenheit");
+            CheckMenuRadioItem(menu, COMMAND_CELSIUS, COMMAND_FAHRENHEIT, options.fahrenheit ? COMMAND_FAHRENHEIT : COMMAND_CELSIUS, MF_BYCOMMAND);
+            separator();
+        }
+        item(COMMAND_COLORS, L"Color High Values", options.colors ? MF_CHECKED : 0);
+        item(COMMAND_START_WITH_WINDOWS, L"Start With Windows", Settings::startsWithWindows() ? MF_CHECKED : 0);
+        separator();
+        item(0, PRODUCT_NAME L" " VERSION_TEXT, MF_DISABLED);
+        item(COMMAND_EXIT, L"Exit");
+
+        POINT mouse{};
+        GetCursorPos(&mouse);
+        SetForegroundWindow(window); // Otherwise a click elsewhere does not close the menu.
+        const int command = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, mouse.x, mouse.y, window, nullptr);
+        DestroyMenu(menu);
+        execute(command);
+    }
+
+    void execute(int command)
+    {
+        switch (command)
+        {
+        case COMMAND_LEFT:
+        case COMMAND_RIGHT:
+            Settings::setOnLeft(command == COMMAND_LEFT);
+            refresh();
+            break;
+        case COMMAND_CELSIUS:
+        case COMMAND_FAHRENHEIT:
+            Settings::setFahrenheit(command == COMMAND_FAHRENHEIT);
+            options = Settings::options();
+            refresh();
+            break;
+        case COMMAND_COLORS:
+            Settings::setColors(!options.colors);
+            options = Settings::options();
+            refresh();
+            break;
+        case COMMAND_START_WITH_WINDOWS:
+            Settings::setStartsWithWindows(!Settings::startsWithWindows());
+            break;
+        case COMMAND_TASK_MANAGER:
+            ShellExecuteW(nullptr, nullptr, L"taskmgr.exe", nullptr, nullptr, SW_SHOWNORMAL);
+            break;
+        case COMMAND_EXIT:
+            DestroyWindow(window);
+            break;
+        }
+    }
+
+    void refresh() { widget.update(sampler.latest(), options, theme); }
+
+    LRESULT handle(UINT message, WPARAM wParam, LPARAM lParam)
+    {
+        if (message == taskbarCreated) // Windows Explorer started again.
+        {
+            refresh();
+            return 0;
+        }
+        switch (message)
+        {
+        case WM_NEW_READINGS:
+            refresh();
+            if (++readingCount >= 2 && !introduced && widget.placed()) // The first reading has no CPU usage yet.
+            {
+                introduced = true;
+                if (Settings::firstStart())
+                    widget.introduce();
+            }
+            return 0;
+        case WM_INTRODUCE:
+            widget.introduce();
+            return 0;
+        case WM_WIDGET_MENU:
+            showMenu();
+            return 0;
+        case WM_SETTINGCHANGE:
+        case WM_SYSCOLORCHANGE:
+            readTheme();
+            return 0;
+        case WM_ENDSESSION:
+            if (wParam)
+                sampler.stop(); // Saves today's traffic.
+            return 0;
+        case WM_CLOSE:
+            DestroyWindow(window);
+            return 0;
+        case WM_DESTROY:
+            sampler.stop();
+            widget.destroy();
+            PostQuitMessage(0);
+            return 0;
+        }
+        return DefWindowProcW(window, message, wParam, lParam);
+    }
+
+    static LRESULT CALLBACK procedure(HWND window, UINT message, WPARAM wParam, LPARAM lParam)
+    {
+        if (message == WM_NCCREATE)
+        {
+            auto* created = static_cast<Program*>(reinterpret_cast<CREATESTRUCTW*>(lParam)->lpCreateParams);
+            created->window = window;
+            SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(created));
+        }
+        auto* self = reinterpret_cast<Program*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+        return self != nullptr ? self->handle(message, wParam, lParam) : DefWindowProcW(window, message, wParam, lParam);
+    }
+
+    HWND window = nullptr;
+    UINT taskbarCreated = 0;
+    Theme theme = Themes::DARK;
+    Options options = Settings::options();
+    bool introduced = false;
+    int readingCount = 0;
+    Sampler sampler;
+    Widget widget;
+};
+} // namespace
+
+int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
+{
+    CreateMutexW(nullptr, FALSE, L"Local\\AlphaTaskbarMonitor");
+    if (GetLastError() == ERROR_ALREADY_EXISTS)
+    {
+        // It runs already: show where.
+        const HWND running = FindWindowW(MAIN_CLASS, nullptr);
+        DWORD process = 0;
+        GetWindowThreadProcessId(running, &process);
+        AllowSetForegroundWindow(process);
+        PostMessageW(running, WM_INTRODUCE, 0, 0);
+        return 0;
+    }
+    static Program program;
+    return program.run(instance);
+}
