@@ -72,6 +72,9 @@ static void checkWidget()
     longest.cpu = 95;
     longest.memory = 85;
     longest.celsius = 100;
+    Readings full;
+    full.cpu = full.memory = 100;
+    full.celsius = 101;
     Readings noSensor = usual;
     noSensor.celsius = NO_VALUE;
 
@@ -83,7 +86,7 @@ static void checkWidget()
         const SIZE size = WidgetDrawing::size(dpi);
         int left = 4;
         bool fits = true;
-        for (const Readings& now : {usual, longest, noSensor, Readings{}})
+        for (const Readings& now : {usual, longest, full, noSensor, Readings{}})
         {
             Canvas canvas(size.cx, size.cy);
             WidgetDrawing::draw(canvas, now, {now.celsius == 100, true}, dpi, Themes::DARK);

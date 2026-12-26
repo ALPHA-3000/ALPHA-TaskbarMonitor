@@ -64,7 +64,7 @@ namespace WidgetDrawing
 // Sizes in pixels at 100% scaling.
 constexpr int HEIGHT = 32;
 constexpr int PADDING = 8;   // Left and right, part of the area that reacts to the mouse.
-constexpr int COLON_GAP = 2; // Between the colon and a two-digit number.
+constexpr int COLON_GAP = 4; // Between the colon and a two-digit number. The least that leaves room for "100%".
 constexpr double CAP_HEIGHT = 0.7; // Height of a digit, as a share of the font size.
 
 // The degree sign and its letter, one pixel closer than the font has them: then they are hardly wider than "%".
@@ -131,8 +131,7 @@ inline void draw(Canvas& canvas, const Readings& now, const Options& options, in
     const int left = MulDiv(PADDING, dpi, 96);
     const int unitLeft = left + columnsWidth(dc, dpi) - unitWidth(dc, dpi);
     // "%" ends where the "C" of the temperature ends.
-    const bool celsiusBelow = now.celsius != NO_VALUE && !options.fahrenheit;
-    const int percentShift = celsiusBelow ? static_cast<int>(std::lround(degreeWidth(dc, dpi) + inkOf(dc, L'C').right - inkOf(dc, L'%').right)) : 0;
+    const int percentShift = static_cast<int>(std::lround(degreeWidth(dc, dpi) + inkOf(dc, L'C').right - inkOf(dc, L'%').right));
     const int pitch = static_cast<int>(std::lround(canvas.height / 3.0));
     const int digits = static_cast<int>(std::lround(CAP_HEIGHT * MulDiv(FONT_SIZE, dpi, 96)));
     std::vector<COLORREF> colors(canvas.height, theme.text); // For every line of pixels.
@@ -148,16 +147,31 @@ inline void draw(Canvas& canvas, const Readings& now, const Options& options, in
         centered(left, L'M', row.letter);
         write(left + textWidth(dc, L"M"), L":");
         const std::wstring number = row.value == NO_VALUE ? L"--" : std::to_wstring(row.value);
-        const bool wide = number.size() > 2; // 100 takes the place of the unit.
-        if (row.value != NO_VALUE && !wide)
+        const bool degrees = row.unit != L'%';
+        const int digit = textWidth(dc, L"0");
+        const bool hundreds = number.size() == 3 && number[0] == L'1';
+        const bool tooWide = number.size() == 3 && !hundreds; // 200 degrees Fahrenheit and more take the place of the unit.
+        if (hundreds)
         {
-            const bool degrees = row.unit != L'%';
+            // Fits without a gap after the colon: a "1" is narrow, and the digits move one pixel closer together.
+            const int kerning = MulDiv(1, dpi, 96);
+            int x = unitLeft + (degrees ? 0 : percentShift);
+            for (int i = 2; i >= 0; i--)
+            {
+                x -= digit;
+                write(x, std::wstring(1, number[i]));
+                x += kerning;
+            }
+        }
+        if (row.value != NO_VALUE && !tooWide)
+        {
             if (degrees)
                 write(unitLeft, L"\u00B0");
             write(unitLeft + (degrees ? degreeWidth(dc, dpi) : percentShift), std::wstring(1, row.unit));
         }
         SetTextAlign(dc, TA_RIGHT | TA_BASELINE);
-        write(wide ? unitLeft + textWidth(dc, L"0") : unitLeft, number);
+        if (!hundreds)
+            write(tooWide ? unitLeft + digit : unitLeft, number);
         if (options.colors)
             for (int y = (std::max)(0, baseline - digits - 1); y <= (std::min)(canvas.height - 1, baseline + 1); y++)
                 colors[y] = theme.of(row.level);
