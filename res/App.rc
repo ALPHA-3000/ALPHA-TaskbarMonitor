@@ -14,6 +14,8 @@ BEGIN
     BEGIN
         BLOCK "040904B0"
         BEGIN
+            VALUE "CompanyName", "ALPHA Construction GmbH"
+            VALUE "LegalCopyright", "Copyright (c) 2026 ALPHA Construction GmbH. MIT License."
             VALUE "FileDescription", "ALPHA TaskbarMonitor"
             VALUE "FileVersion", VERSION_TEXT
             VALUE "OriginalFilename", "ALPHA-TaskbarMonitor.exe"

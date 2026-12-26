@@ -11,11 +11,12 @@
 
 [Setup]
 ; Never change the AppId: Windows recognizes an update by it.
-AppId={{7C1E5B0A-52C4-4B7E-9D7B-6A3B0B0F4E21}
+AppId={{8E8A0AC5-C9A5-4C0D-BF97-5468555341EC}
 AppName={#Product}
 AppVersion={#Version}
 AppVerName={#Product} {#Version}
-AppPublisher=ALPHA-3000
+AppPublisher=ALPHA Construction GmbH
+AppCopyright=Copyright (c) 2026 ALPHA Construction GmbH
 AppPublisherURL={#Page}
 AppSupportURL={#Page}/issues
 AppUpdatesURL={#Page}/releases
