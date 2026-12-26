@@ -1,9 +1,10 @@
-# Builds the downloads from the source on a clean machine of GitHub. A tag such as v1.0 creates a draft release, which a
-# person checks and publishes.
-name: Release
+# Builds, tests and packages every change on a clean machine of GitHub. A tag such as v1.0 also creates a draft release,
+# which a person checks and publishes.
+name: Build
 
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
