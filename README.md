@@ -2,7 +2,9 @@
 
 CPU, memory and temperature, right in the Windows 11 taskbar. Small, quiet, and in the same font as the clock.
 
-<img src="docs/screenshot.png" width="380" alt="The three rows in the taskbar with the tooltip above them">
+| Celsius | Fahrenheit |
+| :---: | :---: |
+| <img src="docs/dark-celsius.png" width="380" alt="The three rows in the taskbar with the tooltip above them, in Celsius"> | <img src="docs/dark-fahrenheit.png" width="380" alt="The three rows in the taskbar with the tooltip above them, in Fahrenheit"> |
 
 - **Three rows in the taskbar:** `C` is the CPU, `M` the memory, `T` the temperature.
 - **More in the tooltip:** rest the mouse on the numbers, or click them to keep the tooltip open. It adds the CPU clock, graphics card, disks and network.
@@ -11,9 +13,19 @@ CPU, memory and temperature, right in the Windows 11 taskbar. Small, quiet, and 
 - **Looks like Windows:** it follows the dark, light and high contrast modes of your taskbar.
 - **Light:** one program of about 250 KB. No driver, no administrator rights, and it never goes online by itself.
 
-| Light mode | Something is high |
-| --- | --- |
-| <img src="docs/light.png" width="380" alt="The same in light mode"> | <img src="docs/warning.png" width="380" alt="A nearly full disk in red, with a red line above the numbers in the taskbar"> |
+## More Pictures
+
+In light mode:
+
+| Celsius | Fahrenheit |
+| :---: | :---: |
+| <img src="docs/light-celsius.png" width="380" alt="The same in light mode, in Celsius"> | <img src="docs/light-fahrenheit.png" width="380" alt="The same in light mode, in Fahrenheit"> |
+
+When something is high, here the CPU and an almost full disk. The red line above the numbers says that the tooltip has more to tell:
+
+| Celsius | Fahrenheit |
+| :---: | :---: |
+| <img src="docs/warning-celsius.png" width="380" alt="The CPU in amber, a nearly full disk in red and a red line above the numbers, in Celsius"> | <img src="docs/warning-fahrenheit.png" width="380" alt="The CPU in amber, a nearly full disk in red and a red line above the numbers, in Fahrenheit"> |
 
 ## Download
 
@@ -86,6 +98,10 @@ build.cmd
 ```
 
 This creates `build\ALPHA-TaskbarMonitor.exe` and runs the tests. `package.ps1` also creates the downloads; the setup file needs [Inno Setup](https://jrsoftware.org/isinfo.php). There are no other dependencies.
+
+## Privacy
+
+The program collects nothing and sends nothing. See the [privacy policy](PRIVACY.md).
 
 ## License
 

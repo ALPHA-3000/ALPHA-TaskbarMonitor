@@ -8,6 +8,7 @@
 
 #include <cmath>
 #include <cstdio>
+#include <string>
 
 static constexpr int DPI = 192;
 static constexpr int WIDTH = 760;
@@ -74,11 +75,11 @@ static void place(Canvas& picture, const Canvas& window, int left, int top, COLO
         }
 }
 
-static void tooltipPicture(const Readings& now, const Theme& theme, const char* path)
+static void tooltipPicture(const Readings& now, const Options& options, const Theme& theme, const std::string& path)
 {
     Tooltip tooltip;
     tooltip.create(GetModuleHandleW(nullptr), nullptr);
-    tooltip.show({900, 900, 1020, 984}, 900, DPI, theme, Format::tooltip(now, {}));
+    tooltip.show({900, 900, 1020, 984}, 900, DPI, theme, Format::tooltip(now, options));
     UpdateWindow(tooltip.handle());
     DwmFlush();
     RECT area{};
@@ -96,13 +97,13 @@ static void tooltipPicture(const Readings& now, const Theme& theme, const char* 
         picture.pixels[i] = bar;
     place(picture, panel, (WIDTH - panel.width) / 2, MARGIN, theme.border, 8);
 
-    const SIZE size = WidgetDrawing::size(DPI, now, {});
+    const SIZE size = WidgetDrawing::size(DPI, now, options);
     Canvas widget(size.cx, size.cy);
-    WidgetDrawing::draw(widget, now, {}, DPI, theme);
+    WidgetDrawing::draw(widget, now, options, DPI, theme);
     BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
     GdiAlphaBlend(picture.dc, (WIDTH - size.cx) / 2, barTop + (BAR - size.cy) / 2, size.cx, size.cy, widget.dc, 0, 0, size.cx, size.cy, blend);
     GdiFlush();
-    save(picture, path);
+    save(picture, path.c_str());
 }
 
 int main()
@@ -123,12 +124,17 @@ int main()
     now.today = 2.78 * GB;
     now.up = 6.78 * 1024;
     now.down = 412.0 * 1024;
-    tooltipPicture(now, Themes::DARK, "screenshot.bmp");
-    tooltipPicture(now, Themes::LIGHT, "light.bmp");
+    // Every picture for people who think in Celsius and for people who think in Fahrenheit.
+    const auto both = [&](const Theme& theme, const std::string& name) {
+        tooltipPicture(now, {false, true}, theme, name + "-celsius.bmp");
+        tooltipPicture(now, {true, true}, theme, name + "-fahrenheit.bmp");
+    };
+    both(Themes::DARK, "dark");
+    both(Themes::LIGHT, "light");
 
     now.cpu = 87;
     now.drives = {{L'C', 868 * GB, 924 * GB}, {L'D', 1260 * GB, 3725 * GB}};
     now.hidden = Level::Critical;
-    tooltipPicture(now, Themes::DARK, "warning.bmp");
+    both(Themes::DARK, "warning");
     return 0;
 }
