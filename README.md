@@ -2,7 +2,7 @@
 
 CPU, memory and temperature, right in the Windows 11 taskbar. Small, quiet, and in the same font as the clock.
 
-![The three rows in the taskbar with the tooltip above them](docs/screenshot.png)
+<img src="docs/screenshot.png" width="380" alt="The three rows in the taskbar with the tooltip above them">
 
 - **Three rows in the taskbar:** `C` is the CPU, `M` the memory, `T` the temperature.
 - **More in the tooltip:** rest the mouse on the numbers, or click them to keep the tooltip open. It adds the CPU clock, graphics card, disks and network.
@@ -10,6 +10,10 @@ CPU, memory and temperature, right in the Windows 11 taskbar. Small, quiet, and 
 - **Nothing important stays hidden:** an amber or red line above the numbers means that something in the tooltip is high, such as an almost full disk.
 - **Looks like Windows:** it follows the dark, light and high contrast modes of your taskbar.
 - **Light:** one program of about 250 KB. No driver, no administrator rights, and it never goes online by itself.
+
+| Light mode | Something is high |
+| --- | --- |
+| <img src="docs/light.png" width="380" alt="The same in light mode"> | <img src="docs/warning.png" width="380" alt="A nearly full disk in red, with a red line above the numbers in the taskbar"> |
 
 ## Download
 
