@@ -89,7 +89,7 @@ private:
     void place()
     {
         dpi = static_cast<int>(GetDpiForWindow(taskbar));
-        const SIZE size = WidgetDrawing::size(dpi);
+        const SIZE size = WidgetDrawing::size(dpi, readings, options);
         RECT bar{};
         GetWindowRect(taskbar, &bar);
         // With its icons on the left, the taskbar has no room there.

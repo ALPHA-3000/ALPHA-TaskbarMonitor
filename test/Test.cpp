@@ -93,13 +93,15 @@ static void checkWidget()
     int top = 4;
     for (const int dpi : {96, 120, 144, 192})
     {
-        const SIZE size = WidgetDrawing::size(dpi);
+        const SIZE usualSize = WidgetDrawing::size(dpi, usual, {});
         int left = 4;
         bool fits = true;
         for (const Readings& now : {usual, longest, full, noSensor, Readings{}})
         {
+            const Options options{now.celsius == 100, true};
+            const SIZE size = WidgetDrawing::size(dpi, now, options);
             Canvas canvas(size.cx, size.cy);
-            WidgetDrawing::draw(canvas, now, {now.celsius == 100, true}, dpi, Themes::DARK);
+            WidgetDrawing::draw(canvas, now, options, dpi, Themes::DARK);
             const int padding = MulDiv(WidgetDrawing::PADDING, dpi, 96);
             for (int y = 0; y < size.cy; y++)
                 for (int x = 0; x < size.cx; x++)
@@ -116,9 +118,9 @@ static void checkWidget()
             left += size.cx + 8;
         }
         char what[64];
-        sprintf_s(what, "widget at %d%%: %ld x %ld, text inside, no holes", dpi * 100 / 96, size.cx, size.cy);
+        sprintf_s(what, "widget at %d%%: %ld x %ld, text inside, no holes", dpi * 100 / 96, usualSize.cx, usualSize.cy);
         check(fits, what);
-        top += size.cy + 6;
+        top += usualSize.cy + 6;
     }
     save(sheet, "widget.bmp");
 }
@@ -130,7 +132,7 @@ static void checkLine()
     now.memory = 61;
     now.celsius = 82;
     now.hidden = Level::High;
-    const SIZE size = WidgetDrawing::size(96);
+    const SIZE size = WidgetDrawing::size(96, now, {});
     const auto pixel = [&](const Options& options) {
         Canvas canvas(size.cx, size.cy);
         WidgetDrawing::draw(canvas, now, options, 96, Themes::DARK);
@@ -153,6 +155,36 @@ static void checkLine()
     }
     GdiFlush();
     save(sheet, "line.bmp");
+}
+
+static void checkFahrenheit()
+{
+    // 91, 93 and 100 degrees Celsius are 196, 199 and 212 Fahrenheit: colon, gap, three digits and the unit all fit.
+    const Options options{true, true};
+    Canvas sheet(300, 48);
+    std::fill(sheet.pixels, sheet.pixels + sheet.width * sheet.height, 0x292929);
+    int left = 10;
+    bool free = true;
+    for (const int celsius : {30, 91, 93, 100})
+    {
+        Readings now;
+        now.cpu = celsius == 100 ? 100 : 23;
+        now.memory = 64;
+        now.celsius = celsius;
+        const SIZE size = WidgetDrawing::size(96, now, options);
+        Canvas canvas(size.cx, size.cy);
+        SelectObject(canvas.dc, createFont(96));
+        const int gap = WidgetDrawing::PADDING + textWidth(canvas.dc, L"M") + textWidth(canvas.dc, L":");
+        WidgetDrawing::draw(canvas, now, options, 96, Themes::DARK);
+        for (int y = 4; y < size.cy; y++)
+            free = free && canvas.pixels[y * size.cx + gap] >> 24 < 64;
+        BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        GdiAlphaBlend(sheet.dc, left, 3, size.cx, size.cy, canvas.dc, 0, 0, size.cx, size.cy, blend);
+        left += size.cx + 6;
+    }
+    GdiFlush();
+    check(free, "Fahrenheit: three digits stay clear of the colon");
+    save(sheet, "fahrenheit.bmp");
 }
 
 static void checkTooltip()
@@ -223,7 +255,7 @@ static void drawPicture()
     tooltip.hide();
     GdiFlush();
 
-    const SIZE size = WidgetDrawing::size(96);
+    const SIZE size = WidgetDrawing::size(96, now, {});
     Canvas widget(size.cx, size.cy);
     WidgetDrawing::draw(widget, now, {}, 96, Themes::DARK);
     Canvas picture(360, panel.height + 76);
@@ -289,6 +321,7 @@ int main()
     checkLevels();
     checkWidget();
     checkLine();
+    checkFahrenheit();
     checkTooltip();
     checkAbout();
     drawPicture();
