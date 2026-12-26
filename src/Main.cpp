@@ -70,7 +70,7 @@ private:
         const HMENU menu = CreatePopupMenu();
         const auto item = [&](UINT_PTR command, const wchar_t* text, UINT state = 0) { AppendMenuW(menu, MF_STRING | state, command, text); };
         const auto separator = [&] { AppendMenuW(menu, MF_SEPARATOR, 0, nullptr); };
-        item(COMMAND_TASK_MANAGER, L"Task Manager");
+        item(COMMAND_TASK_MANAGER, L"Open Task Manager");
         SetMenuDefaultItem(menu, COMMAND_TASK_MANAGER, FALSE); // Bold: what a double click does.
         separator();
         // With the taskbar icons on the left, only the right side has room.
