@@ -45,6 +45,11 @@ static void checkFormat()
     now.celsius = 88;
     const auto rows = Format::tooltip(now, {});
     check(rows.size() == 8 && rows[3].value == L"88\u00B0C" && rows[0].value == L"--", "temperature row, unknown value");
+    now.up = 25.8 * KB;
+    now.upToday = 1.25 * GB;
+    now.downToday = 3.5 * GB;
+    const auto traffic = Format::tooltip(now, {});
+    check(traffic[5].value == L"4.75 GB" && traffic[6].detail == L"1.25 GB" && traffic[6].value == L"25.8 KB/s" && traffic[7].detail == L"3.50 GB", "traffic of the day, in total and next to each speed");
     now.drives = {{L'C', 610 * GB, 924 * GB}, {L'D', 95 * GB, 100 * GB}};
     const auto withDrives = Format::tooltip(now, {});
     check(withDrives.size() == 10 && withDrives[5].label == L"Disk C:" && withDrives[5].value == L"66%" && withDrives[6].level == Level::Critical, "one row per drive");
@@ -187,6 +192,24 @@ static void checkFahrenheit()
     save(sheet, "fahrenheit.bmp");
 }
 
+// Every speed, from nothing to 10 gigabits and more, stays clear of the amount on its left.
+static void checkSpeedRoom()
+{
+    bool fits = true;
+    for (const int dpi : {96, 120, 144, 192})
+    {
+        const Canvas canvas(1, 1);
+        const HFONT font = createFont(dpi);
+        const HGDIOBJ previous = SelectObject(canvas.dc, font);
+        const int room = textWidth(canvas.dc, SPEED_ROOM) - textWidth(canvas.dc, L" ");
+        for (double speed = 1; speed < 9e9; speed *= 1.003)
+            fits = fits && textWidth(canvas.dc, Format::bytes(speed, L"/s")) <= room;
+        SelectObject(canvas.dc, previous);
+        DeleteObject(font);
+    }
+    check(fits, "room for every speed");
+}
+
 static void checkTooltip()
 {
     Readings now;
@@ -199,10 +222,11 @@ static void checkTooltip()
     now.gigahertz = 4.2;
     now.memoryUsed = 77.8 * 1024 * 1024 * 1024;
     now.memoryTotal = 123.65 * 1024 * 1024 * 1024;
-    now.today = 2.78 * 1024 * 1024 * 1024;
+    now.upToday = 412.0 * 1024 * 1024;
+    now.downToday = 2.38 * 1024 * 1024 * 1024;
     now.up = 6.78 * 1024;
     now.down = 10.3 * 1024;
-    Canvas sheet(400, 200);
+    Canvas sheet(480, 200);
     Tooltip tooltip;
     tooltip.create(GetModuleHandleW(nullptr), nullptr);
     int left = 0;
@@ -265,7 +289,7 @@ static void checkLive()
     check(now.cores > 0 && now.gigahertz > 0.1 && now.gigahertz < 10, "live: cores and clock");
     check(now.disk >= 0 && now.disk <= 100, "live: disk");
     check(!now.drives.empty(), "live: at least one drive");
-    check(now.up >= 0 && now.down >= 0 && now.today >= 0, "live: network");
+    check(now.up >= 0 && now.down >= 0 && now.upToday >= 0 && now.downToday >= 0, "live: network");
 }
 
 int main()
@@ -276,6 +300,7 @@ int main()
     checkWidget();
     checkLine();
     checkFahrenheit();
+    checkSpeedRoom();
     checkTooltip();
     checkAbout();
     checkLive();

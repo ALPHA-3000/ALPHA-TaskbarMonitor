@@ -13,7 +13,7 @@ It asks Windows for these values and shows them to you: the load of the processo
 A small settings file on your PC, with:
 
 - your choices in the menu
-- the number of bytes sent and received today, for the "Traffic" line
+- the number of bytes sent and received today, for the "Traffic", "Upload" and "Download" lines
 - the names of the temperature sensors that work
 
 Nobody but you has access to it. Removing the installed program or the version from the Microsoft Store deletes the file. For the portable version, you delete it together with its folder.

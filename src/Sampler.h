@@ -79,7 +79,10 @@ public:
     {
         day = today();
         if (Settings::read(L"Traffic", L"Day", L"") == day)
-            total = _wtof(Settings::read(L"Traffic", L"Bytes", L"0").c_str());
+        {
+            upToday = _wtof(Settings::read(L"Traffic", L"Sent", L"0").c_str());
+            downToday = _wtof(Settings::read(L"Traffic", L"Received", L"0").c_str());
+        }
     }
 
     void read(Readings& now)
@@ -88,7 +91,8 @@ public:
         if (current != day)
         {
             day = current;
-            total = 0;
+            upToday = 0;
+            downToday = 0;
         }
         MIB_IF_TABLE2* table = nullptr;
         if (GetIfTable2(&table) != NO_ERROR)
@@ -114,16 +118,19 @@ public:
         const double seconds = lastTick == 0 ? 0 : (tick - lastTick) / 1000.0;
         previous = std::move(seen);
         lastTick = tick;
-        total += up + down;
+        upToday += up;
+        downToday += down;
         now.up = seconds > 0 ? up / seconds : 0;
         now.down = seconds > 0 ? down / seconds : 0;
-        now.today = total;
+        now.upToday = upToday;
+        now.downToday = downToday;
     }
 
     void save() const
     {
         Settings::write(L"Traffic", L"Day", day);
-        Settings::write(L"Traffic", L"Bytes", std::to_wstring(static_cast<unsigned long long>(total)));
+        Settings::write(L"Traffic", L"Sent", std::to_wstring(static_cast<unsigned long long>(upToday)));
+        Settings::write(L"Traffic", L"Received", std::to_wstring(static_cast<unsigned long long>(downToday)));
     }
 
 private:
@@ -138,7 +145,8 @@ private:
 
     std::map<ULONG64, std::pair<ULONG64, ULONG64>> previous;
     std::wstring day;
-    double total = 0;
+    double upToday = 0;
+    double downToday = 0;
     ULONGLONG lastTick = 0;
 };
 

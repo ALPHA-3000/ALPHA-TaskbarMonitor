@@ -84,7 +84,7 @@ Everything is read from Windows itself, once a second.
 | Disk Activity | How busy all disks are together, not how full |
 | Disk C, D, ... | Used and total space of every built-in or external disk, without USB sticks, network and cloud drives |
 | Traffic | Up and down together since midnight, while the program was running |
-| Upload, Download | Current speed of the real network adapters. VPN traffic is not counted twice. |
+| Upload, Download | The traffic of the day in this direction, then the current speed. Only real network adapters count, so VPN traffic is not counted twice. |
 
 ## Good to Know
 

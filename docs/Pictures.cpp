@@ -121,7 +121,8 @@ int main()
     now.memoryUsed = 18.4 * GB;
     now.memoryTotal = 31.8 * GB;
     now.drives = {{L'C', 610 * GB, 924 * GB}, {L'D', 1260 * GB, 3725 * GB}};
-    now.today = 2.78 * GB;
+    now.upToday = 0.36 * GB;
+    now.downToday = 2.42 * GB;
     now.up = 6.78 * 1024;
     now.down = 412.0 * 1024;
     // Every picture for people who think in Celsius and for people who think in Fahrenheit.

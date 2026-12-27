@@ -37,7 +37,8 @@ struct Readings
     double memoryTotal = 0; // Bytes.
     double up = 0;          // Bytes per second.
     double down = 0;        // Bytes per second.
-    double today = 0;       // Bytes, up and down together, since midnight.
+    double upToday = 0;     // Bytes since midnight.
+    double downToday = 0;   // Bytes since midnight.
     Level hidden = Level::Normal; // The highest level among the values that only the tooltip shows.
 };
 
@@ -48,12 +49,17 @@ struct Options
     bool colors = true;
 };
 
+// The widest value of a kind and the gap to the detail on its left, which therefore never moves.
+constexpr wchar_t PERCENT_ROOM[] = L"100% ";
+constexpr wchar_t SPEED_ROOM[] = L"99.9 MB/s  ";
+
 struct TooltipRow
 {
     std::wstring label;
     std::wstring value;
     Level level = Level::Normal;
-    std::wstring detail; // Left of a percentage, always at the same place, however many digits that has.
+    std::wstring detail; // Left of the value, always at the same place, however many digits that has.
+    const wchar_t* room = PERCENT_ROOM;
 };
 
 namespace Format
@@ -148,9 +154,9 @@ inline std::vector<TooltipRow> tooltip(const Readings& now, const Options& optio
         const int full = percentFull(drive);
         rows.push_back({std::wstring(L"Disk ") + drive.letter + L":", whole(full, L"%"), percentLevel(full), share(drive.used, drive.total)});
     }
-    rows.push_back({L"Traffic:", bytes(now.today)});
-    rows.push_back({L"Upload:", bytes(now.up, L"/s")});
-    rows.push_back({L"Download:", bytes(now.down, L"/s")});
+    rows.push_back({L"Traffic:", bytes(now.upToday + now.downToday)});
+    rows.push_back({L"Upload:", bytes(now.up, L"/s"), Level::Normal, bytes(now.upToday), SPEED_ROOM});
+    rows.push_back({L"Download:", bytes(now.down, L"/s"), Level::Normal, bytes(now.downToday), SPEED_ROOM});
     if (!options.colors)
         for (TooltipRow& row : rows)
             row.level = Level::Normal;
