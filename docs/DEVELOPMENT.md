@@ -65,7 +65,7 @@ Only one copy runs at a time, so exit the normal one first. An existing settings
 ## Not Tested Yet
 
 - The start at sign-in after a restart, for the installed and the Store version
-- A restart of Windows Explorer, and remote desktop. Sleep and wake-up worked on a laptop, also for a whole night.
+- A restart of Windows Explorer, sleep and wake-up, and remote desktop. A whole night with the PC locked and the screen off worked, but that is no sleep: in the Windows log, `SleepEntered=false` in event 507 tells the difference.
 - An update of the Store version while it runs: it must come back by itself. Windows only does that after at least 60 seconds.
 - High contrast and switching between dark and light while the program runs
 - The left side without the weather button, a taskbar that hides itself, and scaling that changes while the program runs
