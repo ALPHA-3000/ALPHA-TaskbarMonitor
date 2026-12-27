@@ -57,6 +57,7 @@ Only one copy runs at a time, so exit the normal one first. An existing settings
 - **The window in the taskbar:** pixels without any opacity let the mouse through, so every pixel has at least 1 of 255.
 - **Aligning letters:** character widths include uneven empty space. Center on the visible shape, and measure drawn pixels instead of trusting the font's numbers.
 - **The left side:** the weather button of Windows is about 150 pixels wide, much wider than its text.
+- **The screen of the tests:** the test PC of GitHub has a small one. Check sizes and places with `Charts::layout` and made-up screens, not with the real one.
 - **Testing with a real mouse:** a click test takes the focus from whoever is typing. Test with pictures or messages, or ask first.
 
 ## Not Tested Yet
