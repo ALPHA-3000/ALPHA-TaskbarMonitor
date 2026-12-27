@@ -103,12 +103,13 @@ Everything is read from Windows itself, once a second.
 - **No temperature?** Not every PC reports one to Windows without a special driver. Some report a value that never changes. The program leaves the row out in both cases instead of showing a wrong number.
 - **Several monitors:** the numbers appear on the main taskbar only.
 - **Taskbar icons on the left:** then only the right side has room for the numbers.
+- **Windows in another language:** works the same, and the names of apps appear in any script. The texts of the program itself are in English. Arabic and Hebrew Windows mirror the taskbar, so there the numbers appear on the right side.
 
 A few settings are only in the file `settings.ini`. It is in `%LOCALAPPDATA%\ALPHA-TaskbarMonitor`, or next to the program in the portable version. Exit the program before you edit it.
 
 | Section and key | Meaning |
 | --- | --- |
-| `[Widget]` `LeftMargin=160` | Free space on the left side for the weather button, in pixels at 100% scaling |
+| `[Widget]` `LeftMargin=160` | Free space for the weather button, on the side without the clock, in pixels at 100% scaling |
 | `[Temperature]` `ThermalZone=` | The end of a thermal zone's name, to use that one instead of the hottest |
 
 ## Build It Yourself

@@ -68,6 +68,29 @@ public:
         tooltip.pin();
     }
 
+    // Arabic and Hebrew Windows mirror the taskbar: the clock is on the left, the weather on the right.
+    static bool mirrored(HWND bar) { return bar != nullptr && (GetWindowLongW(bar, GWL_EXSTYLE) & WS_EX_LAYOUTRTL) != 0; }
+    bool mirrored() const { return mirrored(taskbar); }
+
+    // With the icons of the taskbar at its end instead of in the middle, only the side of the clock has room.
+    static bool onLeft(bool mirrored) { return Settings::taskbarIconsCentered() ? Settings::onLeft(mirrored) : mirrored; }
+
+    // The place on the screen: next to the clock and its icons, or at the other end, behind the weather button.
+    static RECT place(const RECT& bar, const RECT& tray, SIZE size, int margin, bool left, bool mirrored)
+    {
+        const bool nextToTray = left == mirrored;
+        const int x = left ? (nextToTray ? tray.right : bar.left + margin) : (nextToTray ? tray.left : bar.right - margin) - size.cx;
+        const int y = bar.top + (bar.bottom - bar.top - size.cy) / 2;
+        return {x, y, x + size.cx, y + size.cy};
+    }
+
+    // The same place inside of the taskbar. A mirrored one counts from the right.
+    static RECT inside(HWND bar, RECT place)
+    {
+        MapWindowPoints(HWND_DESKTOP, bar, reinterpret_cast<POINT*>(&place), 2);
+        return place;
+    }
+
     bool hasTemperature() const { return readings.celsius != NO_VALUE; }
     bool placed() const { return window != nullptr && IsWindowVisible(window); }
 
@@ -109,18 +132,16 @@ private:
         const SIZE size = WidgetDrawing::size(dpi, readings, options);
         RECT bar{};
         GetWindowRect(taskbar, &bar);
-        // With its icons on the left, the taskbar has no room there.
-        const bool left = Settings::onLeft() && Settings::taskbarIconsCentered();
-        int x = MulDiv(2 + (Settings::weatherShown() ? Settings::leftMargin() : 0), dpi, 96);
-        if (!left)
+        const bool left = onLeft(mirrored());
+        RECT tray{};
+        if (left == mirrored())
         {
-            RECT tray{};
             const HWND notifications = FindWindowExW(taskbar, nullptr, L"TrayNotifyWnd", nullptr);
             if (notifications == nullptr || !GetWindowRect(notifications, &tray) || tray.right <= tray.left)
                 return;
-            x = tray.left - bar.left - size.cx;
         }
-        const RECT wanted{x, (bar.bottom - bar.top - size.cy) / 2, x + size.cx, (bar.bottom - bar.top + size.cy) / 2};
+        const int margin = MulDiv(2 + (Settings::weatherShown() ? Settings::leftMargin() : 0), dpi, 96);
+        const RECT wanted = inside(taskbar, place(bar, tray, size, margin, left, mirrored()));
         if (EqualRect(&wanted, &area) && IsWindowVisible(window))
             return;
         area = wanted;

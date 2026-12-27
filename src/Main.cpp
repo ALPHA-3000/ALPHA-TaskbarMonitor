@@ -69,18 +69,17 @@ private:
 
     void showMenu()
     {
-        const bool left = Settings::onLeft();
         const bool centered = Settings::taskbarIconsCentered();
+        const bool mirrored = widget.mirrored();
         const HMENU menu = CreatePopupMenu();
         const auto item = [&](UINT_PTR command, const wchar_t* text, UINT state = 0) { AppendMenuW(menu, MF_STRING | state, command, text); };
         const auto separator = [&] { AppendMenuW(menu, MF_SEPARATOR, 0, nullptr); };
         item(COMMAND_TASK_MANAGER, L"Open Task Manager");
         SetMenuDefaultItem(menu, COMMAND_TASK_MANAGER, FALSE); // Bold: what a double click does.
         separator();
-        // With the taskbar icons on the left, only the right side has room.
-        item(COMMAND_LEFT, L"Left Side", centered ? 0 : MF_GRAYED);
-        item(COMMAND_RIGHT, L"Right Side");
-        CheckMenuRadioItem(menu, COMMAND_LEFT, COMMAND_RIGHT, left && centered ? COMMAND_LEFT : COMMAND_RIGHT, MF_BYCOMMAND);
+        item(COMMAND_LEFT, L"Left Side", centered || mirrored ? 0 : MF_GRAYED);
+        item(COMMAND_RIGHT, L"Right Side", centered || !mirrored ? 0 : MF_GRAYED);
+        CheckMenuRadioItem(menu, COMMAND_LEFT, COMMAND_RIGHT, Widget::onLeft(mirrored) ? COMMAND_LEFT : COMMAND_RIGHT, MF_BYCOMMAND);
         separator();
         if (widget.hasTemperature())
         {

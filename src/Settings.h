@@ -53,7 +53,8 @@ inline void write(const wchar_t* section, const wchar_t* key, const std::wstring
     WritePrivateProfileStringW(section, key, value.c_str(), file().c_str());
 }
 
-inline bool onLeft() { return read(L"Widget", L"Position", L"Left") != L"Right"; }
+// By default on the side without the clock. That is the left one, except in a mirrored taskbar, see Widget::mirrored().
+inline bool onLeft(bool mirrored) { return read(L"Widget", L"Position", mirrored ? L"Right" : L"Left") != L"Right"; }
 inline void setOnLeft(bool left) { write(L"Widget", L"Position", left ? L"Left" : L"Right"); }
 
 // True once, on the first start.
@@ -77,7 +78,7 @@ inline void setChartSeconds(int seconds) { write(L"Widget", L"ChartSeconds", std
 inline void setStretch(bool on) { write(L"Widget", L"StretchCharts", on ? L"1" : L"0"); }
 inline void setApps(bool on) { write(L"Widget", L"TopApps", on ? L"1" : L"0"); }
 
-// Free pixels at the left end of the taskbar, at 100% scaling: room for the weather button of Windows.
+// Free pixels at the end of the taskbar without the clock, at 100% scaling: room for the weather button of Windows.
 inline int leftMargin() { return _wtoi(read(L"Widget", L"LeftMargin", L"160").c_str()); }
 
 // The end of a thermal zone's name, such as THRM. Empty means the hottest zone.

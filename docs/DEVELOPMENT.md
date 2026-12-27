@@ -62,6 +62,8 @@ Only one copy runs at a time, so exit the normal one first. An existing settings
 - **The list of apps:** Windows needs about 50 ms for it on a PC with 1,000 processes. So it is only read while the tooltip is open, from the moment the mouse arrives, because the share of the CPU needs two readings.
 - **The window in the taskbar:** pixels without any opacity let the mouse through, so every pixel has at least 1 of 255.
 - **Aligning letters:** character widths include uneven empty space. Center on the visible shape, and measure drawn pixels instead of trusting the font's numbers.
+- **Arabic and Hebrew Windows:** the taskbar is mirrored (`WS_EX_LAYOUTRTL`) and our window inherits that. Its text stays readable, but the taskbar then counts from the right. Calculate places on the screen, and convert them with `Widget::inside`.
+- **Windows in other languages:** counters need `PdhAddEnglishCounterW`, because their names are translated.
 - **The left side:** the weather button of Windows is about 150 pixels wide, much wider than its text.
 - **The screen of the tests:** the test PC of GitHub has a small one. Check sizes and places with `Charts::layout` and made-up screens, not with the real one.
 - **Testing with a real mouse:** a click test takes the focus from whoever is typing. Test with pictures or messages, or ask first.
@@ -73,6 +75,8 @@ Only one copy runs at a time, so exit the normal one first. An existing settings
 - An update of the Store version while it runs: it must come back by itself. Windows only does that after at least 60 seconds.
 - High contrast and switching between dark and light while the program runs
 - The left side without the weather button, a taskbar that hides itself, and scaling that changes while the program runs
+- A real Arabic or Hebrew Windows. The tests use a mirrored window that stands in for its taskbar.
+- The weather button in other languages: whether a longer text needs more room than the 160 pixels of `LeftMargin`
 - PCs without a temperature sensor, with several disks or with several graphics cards
 
 ## Ideas

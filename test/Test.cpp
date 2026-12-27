@@ -7,6 +7,7 @@
 #include "../src/Format.h"
 #include "../src/History.h"
 #include "../src/Tooltip.h"
+#include "../src/Widget.h"
 
 #include <cstdio>
 
@@ -135,6 +136,69 @@ static void checkWidget()
         top += usualSize.cy + 6;
     }
     save(sheet, "widget.bmp");
+}
+
+// Both sides of a normal taskbar and of the mirrored one of Arabic and Hebrew Windows.
+static void checkPlace()
+{
+    const SIZE size = WidgetDrawing::size(96, {}, {});
+    const RECT bar{300, 300, 1100, 348};
+    const RECT trayRight{900, 300, 1100, 348};
+    const RECT trayLeft{300, 300, 500, 348};
+    const auto x = [&](bool left, bool mirrored) { return Widget::place(bar, mirrored ? trayLeft : trayRight, size, 162, left, mirrored).left; };
+    check(x(true, false) == 462 && x(false, false) == 900 - size.cx, "place: behind the weather, or next to the clock");
+    check(x(false, true) == 1100 - 162 - size.cx && x(true, true) == 500, "place: the same in a mirrored taskbar");
+
+    WNDCLASSW type{};
+    type.lpfnWndProc = DefWindowProcW;
+    type.hInstance = GetModuleHandleW(nullptr);
+    type.hbrBackground = CreateSolidBrush(RGB(35, 35, 35));
+    type.lpszClassName = L"TestTaskbar";
+    RegisterClassW(&type);
+    Readings now;
+    now.cpu = 43;
+    now.memory = 61;
+    now.celsius = 82;
+    bool good = true;
+    std::vector<DWORD> pictures[2];
+    for (const bool mirrored : {false, true})
+    {
+        const HWND window = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST | (mirrored ? WS_EX_LAYOUTRTL : 0), type.lpszClassName, L"", WS_POPUP, bar.left, bar.top, bar.right - bar.left,
+            bar.bottom - bar.top, nullptr, nullptr, type.hInstance, nullptr);
+        const HWND child = CreateWindowExW(WS_EX_LAYERED | WS_EX_NOACTIVATE, type.lpszClassName, L"", WS_CHILD, 0, 0, 0, 0, window, nullptr, type.hInstance, nullptr);
+        ShowWindow(window, SW_SHOWNOACTIVATE);
+        good = good && Widget::mirrored(window) == mirrored && Widget::mirrored(child) == mirrored; // The child inherits it.
+        for (const bool left : {true, false})
+        {
+            const RECT wanted = Widget::place(bar, mirrored ? trayLeft : trayRight, size, 162, left, mirrored);
+            const RECT area = Widget::inside(window, wanted);
+            SetWindowPos(child, HWND_TOP, area.left, area.top, area.right - area.left, area.bottom - area.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            RECT place{};
+            GetWindowRect(child, &place);
+            good = good && EqualRect(&place, &wanted);
+        }
+        SIZE full = size;
+        Canvas canvas(size.cx, size.cy);
+        WidgetDrawing::draw(canvas, now, {}, 96, Themes::DARK);
+        POINT origin{};
+        BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        good = good && UpdateLayeredWindow(child, nullptr, nullptr, &full, canvas.dc, &origin, 0, &blend, ULW_ALPHA);
+        UpdateWindow(window);
+        DwmFlush();
+        DwmFlush();
+        RECT place{};
+        GetWindowRect(child, &place);
+        const Canvas seen(size.cx, size.cy);
+        const HDC screen = GetDC(nullptr);
+        BitBlt(seen.dc, 0, 0, size.cx, size.cy, screen, place.left, place.top, SRCCOPY);
+        ReleaseDC(nullptr, screen);
+        GdiFlush();
+        pictures[mirrored].assign(seen.pixels, seen.pixels + size.cx * size.cy);
+        DestroyWindow(window);
+    }
+    check(good, "place: a window in a normal and in a mirrored taskbar stands there");
+    const bool visible = std::any_of(pictures[0].begin(), pictures[0].end(), [](DWORD pixel) { return (pixel & 0xFF) > 200; });
+    check(visible && pictures[0] == pictures[1], "place: the text itself is not mirrored");
 }
 
 static void checkLine()
@@ -569,6 +633,7 @@ int main()
     checkFormat();
     checkLevels();
     checkWidget();
+    checkPlace();
     checkLine();
     checkFahrenheit();
     checkSpeedRoom();
