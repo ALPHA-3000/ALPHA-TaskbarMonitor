@@ -4,7 +4,11 @@
 #include "../src/About.h"
 #include "../src/Drawing.h"
 #include "../src/Format.h"
+#include "../src/History.h"
 #include "../src/Tooltip.h"
+
+#include <shlobj.h>
+#include <shobjidl.h>
 
 #include <cmath>
 #include <cstdio>
@@ -106,8 +110,161 @@ static void tooltipPicture(const Readings& now, const Options& options, const Th
     save(picture, path.c_str());
 }
 
+// Ten minutes of a PC at work, with a few bursts.
+static Readings tenMinutes(History& history, Readings now)
+{
+    const auto wave = [](double second, double length) { return std::sin(second * 6.2832 / length); };
+    const auto burst = [](double second, double from, double to) { return std::clamp((std::min)(second - from, to - second) / 6, 0.0, 1.0); };
+    for (int second = 0; second <= 600; second++)
+    {
+        const double restless = (second * 7919 % 101) / 100.0; // The same in every run.
+        const double work = burst(second, 330, 372);
+        now.cpu = static_cast<int>(27 + 7 * wave(second, 170) + 4 * wave(second, 47) + 13 * restless + 50 * work);
+        now.gpu = static_cast<int>(5 + 5 * restless + 58 * burst(second, 120, 205));
+        now.memory = static_cast<int>(55 + 3 * wave(second, 900) + 9 * burst(second, 300, 480));
+        now.celsius = static_cast<int>(62 + 3 * wave(second, 170) + 2 * restless + 17 * burst(second, 335, 400));
+        now.disk = static_cast<int>(2 + 5 * restless + (second % 97 < 5 ? 38 : 0) + 72 * burst(second, 318, 345));
+        now.disks = {{L"C:", now.disk}};
+        now.up = (30 + 90 * restless + 900 * burst(second, 430, 500)) * 1024;
+        now.down = (80 + 330 * restless + 5200 * burst(second, 210, 300) + 1900 * burst(second, 520, 560)) * 1024;
+        history.add(now, second);
+    }
+    now.memoryUsed = now.memoryTotal * now.memory / 100;
+    return now;
+}
+
+// A taskbar as it looks on a new PC: the weather, Start, some programs of Windows and the clock.
+static void drawTaskbar(Canvas& picture, int top, int scale)
+{
+    const auto px = [&](double pixels) { return static_cast<int>(std::lround(pixels * scale / 96)); };
+    const int height = picture.height - top;
+    const int middle = top + height / 2;
+    for (int y = top; y < picture.height; y++)
+        std::fill(picture.pixels + y * picture.width, picture.pixels + (y + 1) * picture.width, y < top + px(1) ? 0x3A3A3A : 0x232323);
+
+    // The sun of the weather.
+    const double radius = px(9);
+    const double sun = px(31);
+    for (int y = middle - px(10); y <= middle + px(10); y++)
+        for (int x = px(21); x <= px(41); x++)
+            picture.pixels[y * picture.width + x] = mix(picture.pixels[y * picture.width + x], mix(0xFFB52E, 0xF26B1D, std::clamp((y - middle + radius) / (2 * radius), 0.0, 1.0)),
+                std::clamp(radius + 0.5 - std::hypot(x + 0.5 - sun, y + 0.5 - middle), 0.0, 1.0));
+
+    // Start: four panes.
+    constexpr const wchar_t* PROGRAMS[] = {L"Microsoft.Windows.Explorer", L"MSEdge", L"Microsoft.WindowsStore_8wekyb3d8bbwe!App", L"Microsoft.WindowsNotepad_8wekyb3d8bbwe!App",
+        L"Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", L"windows.immersivecontrolpanel_cw5n1h2txyewy!microsoft.windows.immersivecontrolpanel"};
+    const int pitch = px(44);
+    int center = picture.width / 2 - pitch * 7 / 2;
+    const int pane = px(10.5);
+    const int seam = px(1);
+    for (int y = 0; y < 2 * pane + seam; y++)
+        for (int x = 0; x < 2 * pane + seam; x++)
+            if ((x < pane || x >= pane + seam) && (y < pane || y >= pane + seam))
+                picture.pixels[(middle - pane + y) * picture.width + center - pane + x] = mix(0x7FE3FF, 0x0A84E0, (x + y) / (4.0 * pane));
+    GdiFlush();
+
+    SetBkMode(picture.dc, TRANSPARENT);
+    SetTextColor(picture.dc, RGB(255, 255, 255));
+    const HFONT font = createFont(scale);
+    const HFONT glyphs = createFont(scale, FW_NORMAL, 16, L"Segoe Fluent Icons");
+    const HGDIOBJ previous = SelectObject(picture.dc, font);
+    const auto write = [&](HFONT with, UINT align, int x, int baseline, const std::wstring& text) {
+        SelectObject(picture.dc, with);
+        SetTextAlign(picture.dc, align | TA_BASELINE);
+        ExtTextOutW(picture.dc, x, baseline, 0, nullptr, text.c_str(), static_cast<UINT>(text.size()), nullptr);
+    };
+    const int upper = middle - px(3.5);
+    const int lower = middle + px(12.5);
+    write(font, TA_LEFT, px(50), upper, L"9\u00B0C");
+    write(font, TA_LEFT, px(50), lower, L"Sunny");
+    const auto glyph = [&](int x, wchar_t character) { write(glyphs, TA_CENTER, x, middle + px(8), std::wstring(1, character)); };
+    glyph(center += pitch, L'\uE721'); // Search.
+    for (const wchar_t* program : PROGRAMS)
+    {
+        center += pitch;
+        IShellItemImageFactory* factory = nullptr;
+        if (FAILED(SHCreateItemInKnownFolder(FOLDERID_AppsFolder, KF_FLAG_DONT_VERIFY, program, IID_PPV_ARGS(&factory))))
+            continue;
+        const int size = px(24);
+        HBITMAP icon = nullptr;
+        if (SUCCEEDED(factory->GetImage({size, size}, SIIGBF_ICONONLY, &icon)))
+        {
+            const HDC source = CreateCompatibleDC(nullptr);
+            const HGDIOBJ before = SelectObject(source, icon);
+            const Canvas copy(size, size);
+            BitBlt(copy.dc, 0, 0, size, size, source, 0, 0, SRCCOPY);
+            GdiFlush();
+            for (int i = 0; i < size * size; i++) // The colors are not premultiplied, as GdiAlphaBlend needs them.
+            {
+                DWORD& pixel = picture.pixels[(middle - size / 2 + i / size) * picture.width + center - size / 2 + i % size];
+                pixel = mix(pixel, copy.pixels[i] & 0xFFFFFF, (copy.pixels[i] >> 24) / 255.0);
+            }
+            SelectObject(source, before);
+            DeleteDC(source);
+            DeleteObject(icon);
+        }
+        factory->Release();
+    }
+    const int right = picture.width;
+    glyph(right - px(188), L'\uE70E');  // Hidden icons.
+    glyph(right - px(160), L'\uE701');  // Network.
+    glyph(right - px(136), L'\uE767');  // Volume.
+    write(font, TA_RIGHT, right - px(46), upper, L"10:24 AM");
+    write(font, TA_RIGHT, right - px(46), lower, L"12/27/2026");
+    glyph(right - px(24), L'\uEA8F'); // Notifications.
+    SelectObject(picture.dc, previous);
+    DeleteObject(font);
+    DeleteObject(glyphs);
+    GdiFlush();
+}
+
+// The whole width of the screen, at 150% scaling so that the text is still readable in the README.
+static void chartsPicture(const Readings& now, const std::vector<Chart>& charts, const Options& options, const std::string& path)
+{
+    const Theme& theme = Themes::DARK;
+    constexpr int SCALE = 144;
+    constexpr int TASKBAR = 72;
+    constexpr int TOP = 1000;
+    const int width = GetSystemMetrics(SM_CXSCREEN);
+    const SIZE size = WidgetDrawing::size(SCALE, now, options);
+    const int left = MulDiv(162, SCALE, 96);
+    Tooltip tooltip;
+    tooltip.create(GetModuleHandleW(nullptr), nullptr);
+    tooltip.show({left, TOP, left + size.cx, TOP + TASKBAR}, TOP, SCALE, theme, Format::tooltip(now, options), charts, true);
+    std::vector<HWND> windows = tooltip.chartHandles();
+    windows.push_back(tooltip.handle());
+    for (const HWND window : windows)
+        UpdateWindow(window);
+    DwmFlush();
+    DwmFlush();
+    RECT first{};
+    GetWindowRect(tooltip.handle(), &first);
+
+    Canvas picture(width, 60 + TOP - first.top + TASKBAR);
+    background(picture, theme.dark);
+    const int barTop = picture.height - TASKBAR;
+    drawTaskbar(picture, barTop, SCALE);
+    for (const HWND window : windows)
+    {
+        RECT area{};
+        GetWindowRect(window, &area);
+        const Canvas panel(area.right - area.left, area.bottom - area.top);
+        PrintWindow(window, panel.dc, 2 /* PW_RENDERFULLCONTENT */);
+        GdiFlush();
+        place(picture, panel, area.left, barTop - TOP + area.top, theme.border, 6);
+    }
+    tooltip.hide();
+    Canvas widget(size.cx, size.cy);
+    WidgetDrawing::draw(widget, now, options, SCALE, theme);
+    BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+    GdiAlphaBlend(picture.dc, left, barTop + (TASKBAR - size.cy) / 2, size.cx, size.cy, widget.dc, 0, 0, size.cx, size.cy, blend);
+    GdiFlush();
+    save(picture, path.c_str());
+}
+
 int main()
 {
+    CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     constexpr double GB = 1024.0 * 1024 * 1024;
     Readings now;
@@ -132,6 +289,11 @@ int main()
     };
     both(Themes::DARK, "dark");
     both(Themes::LIGHT, "light");
+
+    History history;
+    const Readings busy = tenMinutes(history, now);
+    const Options wide{false, true, 600, true};
+    chartsPicture(busy, history.charts(busy, wide), wide, "charts.bmp");
 
     now.cpu = 87;
     now.drives = {{L'C', 868 * GB, 924 * GB}, {L'D', 1260 * GB, 3725 * GB}};

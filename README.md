@@ -2,8 +2,10 @@
 
 CPU, memory and temperature, right in the Windows 11 taskbar. Small, quiet, and in the same font as the clock.
 
+<p align="center">
 <a href="https://github.com/ALPHA-3000/ALPHA-TaskbarMonitor/releases/latest/download/ALPHA-TaskbarMonitor-Setup.exe"><img src="docs/download-setup.svg" width="300" alt="Download the installer"></a>
 <a href="https://github.com/ALPHA-3000/ALPHA-TaskbarMonitor/releases/latest/download/ALPHA-TaskbarMonitor-Portable.zip"><img src="docs/download-portable.svg" width="300" alt="Download the portable version"></a>
+</p>
 
 Free, for Windows 11. New here? See [how to start it](#download).
 
@@ -13,10 +15,17 @@ Free, for Windows 11. New here? See [how to start it](#download).
 
 - **Three rows in the taskbar:** `C` is the CPU, `M` the memory, `T` the temperature.
 - **More in the tooltip:** rest the mouse on the numbers, or click them to keep the tooltip open. It adds the CPU clock, graphics card, disks and network.
+- **Charts of the last minute, or up to an hour:** they open next to the tooltip and show the short peaks that a single number hides. The line is the peak, the area below it the average. You choose the time in the menu, or switch them off. *Stretch* makes them as wide as the taskbar.
 - **Colors when it matters:** a line turns amber above 80% and red above 90%. The temperature turns red from 100 °C.
 - **Nothing important stays hidden:** an amber or red line above the numbers means that something in the tooltip is high, such as an almost full disk.
 - **Looks like Windows:** it follows the dark, light and high contrast modes of your taskbar.
-- **Light:** one program of about 300 KB. No driver, no administrator rights, and it never goes online by itself.
+- **Light:** one program of about 350 KB. No driver, no administrator rights, and it never goes online by itself.
+
+## Charts
+
+Rest the mouse on the numbers, and the charts open next to them. Here the last 10 minutes, as wide as the taskbar:
+
+<img src="docs/charts.png" width="100%" alt="The tooltip and six charts above the taskbar: CPU, graphics card, memory, temperature, disk activity, upload and download">
 
 ## More Pictures
 
@@ -56,10 +65,10 @@ For experts: the checksums are in [SHA256SUMS.txt](https://github.com/ALPHA-3000
 
 ## Use
 
-- **Rest the mouse on the numbers:** opens the tooltip.
-- **Click:** keeps the tooltip open. Click again, press Esc or click elsewhere to close it.
+- **Rest the mouse on the numbers:** opens the tooltip and the charts.
+- **Click:** keeps them open. Click again, press Esc or click elsewhere to close it.
 - **Double-click:** opens Task Manager. To see its graphs at once, set *Settings > Default start page* in Task Manager to *Performance*.
-- **Right-click:** opens the menu. There you choose the side of the taskbar, Celsius or Fahrenheit, and whether high values get a color.
+- **Right-click:** opens the menu. There you choose the side of the taskbar, Celsius or Fahrenheit, the time of the charts, and whether high values get a color.
 
 The line above the numbers appears at once for a full disk. A busy graphics card or disk must stay above the limit for ten seconds, so short peaks do not count.
 
@@ -81,7 +90,7 @@ Everything is read from Windows itself, once a second.
 | Memory | Physical memory in use |
 | Temperature | The hottest thermal zone that Windows reports, usually the processor |
 | GPU | The busiest engine of the graphics card, as in Task Manager |
-| Disk Activity | How busy all disks are together, not how full |
+| Disk Activity | How busy the busiest disk is, not how full |
 | Disk C, D, ... | Used and total space of every built-in or external disk, without USB sticks, network and cloud drives |
 | Traffic | Up and down together since midnight, while the program was running |
 | Upload, Download | The traffic of the day in this direction, then the current speed. Only real network adapters count, so VPN traffic is not counted twice. |

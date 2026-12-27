@@ -5,6 +5,7 @@
 #include "../src/About.h"
 #include "../src/Drawing.h"
 #include "../src/Format.h"
+#include "../src/History.h"
 #include "../src/Tooltip.h"
 
 #include <cstdio>
@@ -204,10 +205,12 @@ static void checkSpeedRoom()
         const int room = textWidth(canvas.dc, SPEED_ROOM) - textWidth(canvas.dc, L" ");
         for (double speed = 1; speed < 9e9; speed *= 1.003)
             fits = fits && textWidth(canvas.dc, Format::bytes(speed, L"/s")) <= room;
+        const int tile = MulDiv(Charts::LEAST_WIDTH - 2 * Charts::PADDING_X - Charts::KEY_WIDTH - Charts::KEY_GAP, dpi, 96);
+        fits = fits && textWidth(canvas.dc, L"Download") + room <= tile; // The room has a space in front.
         SelectObject(canvas.dc, previous);
         DeleteObject(font);
     }
-    check(fits, "room for every speed");
+    check(fits, "room for every speed, in the tooltip and in the smallest chart");
 }
 
 static void checkTooltip()
@@ -248,6 +251,182 @@ static void checkTooltip()
     save(sheet, "tooltip.bmp");
 }
 
+// A minute with a short peak of the processor, a temperature that touches 100 degrees and a download.
+static Readings busyMinute(History& history)
+{
+    Readings now;
+    now.cores = 16;
+    now.gigahertz = 4.2;
+    now.memoryUsed = 101.0 * 1024 * 1024 * 1024;
+    now.memoryTotal = 123.65 * 1024 * 1024 * 1024;
+    now.drives = {{L'C', 709.0 * 1024 * 1024 * 1024, 924.0 * 1024 * 1024 * 1024}};
+    now.upToday = 412.0 * 1024 * 1024;
+    now.downToday = 2.38 * 1024 * 1024 * 1024;
+    for (int second = 0; second < 70; second++)
+    {
+        const bool peak = second > 38 && second < 43;
+        now.cpu = peak ? 97 : 34 + 7 * (second * second % 5) - second % 3;
+        now.gpu = 4 + second % 4 * 2 + (second > 50 && second < 56 ? 60 : 0);
+        now.memory = 78 + (second > 40 ? 3 : 0);
+        now.celsius = peak ? 101 : 84 + second % 6;
+        now.disks = {{L"C:", second % 9 == 0 ? 88 : 3 + second % 7}};
+        now.disk = now.disks[0].busy;
+        now.up = (20 + second % 11 * 6) * 1024.0;
+        now.down = second > 20 && second < 33 ? 11.6e6 - second % 5 * 9e5 : 330 * 1024.0;
+        history.add(now, 1000 + second);
+    }
+    return now;
+}
+
+// From a small tablet to a large screen, with the widget on both sides.
+static void checkLayout()
+{
+    struct Screen
+    {
+        int width;
+        int dpi;
+    };
+    bool good = true;
+    int twoRows = 0;
+    for (const Screen& shown : {Screen{1280, 144}, Screen{1366, 96}, Screen{1366, 120}, Screen{1920, 96}, Screen{1920, 120}, Screen{1920, 144}, Screen{1920, 192}, Screen{2560, 96},
+             Screen{2560, 144}, Screen{3840, 144}, Screen{3840, 192}, Screen{3840, 288}})
+        for (const bool left : {true, false})
+            for (const bool stretched : {false, true})
+                for (const int count : {5, 6})
+                {
+                    const auto scaled = [&](int pixels) { return MulDiv(pixels, shown.dpi, 96); };
+                    const int gap = scaled(Charts::GAP);
+                    const RECT screen{-shown.width, 0, 0, 1080}; // Not the first monitor.
+                    const int width = scaled(216);
+                    const int start = left ? screen.left + (stretched ? gap : scaled(102)) : screen.right - width - (stretched ? gap : scaled(150));
+                    const RECT tooltip{start, 1000 - scaled(196), start + width, 1000};
+                    const std::vector<RECT> tiles = Charts::layout(tooltip, screen, shown.dpi, count, stretched);
+                    good = good && static_cast<int>(tiles.size()) == count;
+                    std::vector<RECT> all = tiles;
+                    all.push_back(tooltip);
+                    int nearest = shown.width;
+                    for (size_t i = 0; i < all.size(); i++)
+                    {
+                        const RECT& one = all[i];
+                        nearest = (std::min)({nearest, static_cast<int>(one.left - screen.left), static_cast<int>(screen.right - one.right)});
+                        good = good && one.left >= screen.left + gap && one.right <= screen.right - gap && one.top >= tooltip.top && one.bottom <= tooltip.bottom
+                            && one.right - one.left >= scaled(Charts::LEAST_WIDTH);
+                        for (size_t j = i + 1; j < all.size(); j++) // At least the gap between any two.
+                            good = good && (one.right + gap <= all[j].left || all[j].right + gap <= one.left || one.bottom + gap <= all[j].top || all[j].bottom + gap <= one.top);
+                    }
+                    const RECT& outer = left ? *std::max_element(tiles.begin(), tiles.end(), [](const RECT& a, const RECT& b) { return a.right < b.right; }) : tiles[0];
+                    if (stretched)
+                        good = good && (left ? outer.right == screen.right - gap : outer.left == screen.left + gap);
+                    twoRows += tiles.back().top != tiles[0].top;
+                }
+    check(good, "layout: tiles on screens of all sizes, inside, readable and with equal gaps");
+    check(twoRows > 0 && twoRows < 48, "layout: one row, or two on small screens");
+}
+
+static void checkCharts()
+{
+    History history;
+    const Readings now = busyMinute(history);
+    const auto charts = history.charts(now, {});
+    check(charts.size() == 6 && charts[0].lines[0].heights.size() == 61 && charts[0].peakLabel == L"1m Peak", "charts: the last minute of every value");
+    check(charts[0].peak == L"97%" && charts[0].peakLevel == Level::Critical && charts[0].level == Level::Normal, "charts: a peak that is over");
+    check(charts[3].peak == L"101\u00B0C" && history.charts(now, {true, true})[3].peak == L"214\u00B0F", "charts: Celsius and Fahrenheit");
+    check(history.charts(now, {true, false})[0].critical > 1 && charts[5].lines.size() == 2 && history.charts(now, {false, true, 0}).empty(), "charts: a single color, no charts, upload and download together");
+    Readings noSensor = now;
+    noSensor.celsius = NO_VALUE;
+    check(history.charts(noSensor, {}).size() == 5, "charts: none for the temperature without a sensor");
+
+    Readings disks = now;
+    History young;
+    for (int second = 0; second < 40; second++) // The program is younger than a minute.
+    {
+        disks.disks = {{L"C:", 5 + second % 8}, {L"D: E:", second > 15 && second < 27 ? 100 : 30}, {}, {L"Disk 3", 50 + second % 3 * 4}};
+        disks.disk = 54;
+        young.add(disks, second);
+    }
+    const auto severalDisks = young.charts(disks, {});
+    check(severalDisks[4].lines.size() == 3 && severalDisks[4].peak == L"100%" && severalDisks[4].lines[1].name == L"D: E:", "charts: several disks in one");
+
+    // An hour and more with one busy second, 40 minutes of sleep and a second that was left out.
+    History hour;
+    Readings then;
+    then.disks = {{L"C:", 1}};
+    for (int second = 0; second < 9000; second++)
+    {
+        then.cpu = second == 7000 ? 100 : 20 + second / 60 % 15;
+        then.gpu = 5;
+        then.memory = 60 + second / 500;
+        then.celsius = 70 + second / 300 % 9;
+        then.disk = then.disks[0].busy = second % 700 < 60 ? 70 : 2;
+        then.up = 5e4;
+        then.down = second % 1100 < 200 ? 5e6 + second % 3 * 2e6 : 1e4;
+        if (second != 8500)
+            hour.add(then, second);
+    }
+    const auto line = [&](int seconds) { return hour.charts(then, {false, true, seconds})[0]; };
+    check(hour.size() == 3601 && line(3600).lines[0].heights.size() == 121 && line(300).lines[0].heights.size() == 101, "history: one hour, and no more");
+    check(line(3600).peak == L"100%" && line(3600).peakLabel == L"1h Peak" && line(1800).peak == L"34%", "history: a single busy second stays visible for the chosen time");
+    const auto hourLine = line(3600).lines[0];
+    const auto busiest = std::max_element(hourLine.heights.begin(), hourLine.heights.end()) - hourLine.heights.begin();
+    check(hourLine.averages[busiest] < 0.35 && *std::min_element(hourLine.heights.begin(), hourLine.heights.end()) >= 0.2, "history: the area is the average, and one missing second is no gap");
+    const auto hourCharts = hour.charts(then, {false, true, 3600});
+    hour.add(then, 9000 + 2400);
+    const auto slept = line(3600).lines[0].heights;
+    check(slept[120] > 0 && slept[60] < 0 && slept[20] > 0 && line(60).lines[0].heights[30] < 0, "history: empty while the PC slept");
+
+    Canvas sheet(1920, 1756);
+    int top = 0;
+    bool edges = true;
+    ULONGLONG slowest = 0;
+    struct Case
+    {
+        const Theme& theme;
+        int dpi;
+        int anchor; // Where the widget is.
+        bool stretched = false;
+    };
+    for (const Case& shown : {Case{Themes::DARK, 96, 180}, Case{Themes::LIGHT, 96, 1700}, Case{Themes::DARK, 144, 280}, Case{Themes::LIGHT, 192, 380}, Case{Themes::DARK, 96, 181}, Case{Themes::DARK, 96, 181, true},
+             Case{Themes::LIGHT, 96, 1700, true}})
+    {
+        Tooltip tooltip;
+        tooltip.create(GetModuleHandleW(nullptr), nullptr);
+        tooltip.show({shown.anchor, 1000, shown.anchor + 60, 1032}, 1000, shown.dpi, shown.theme, Format::tooltip(now, {}), shown.dpi == 144 ? severalDisks : shown.anchor == 181 ? hourCharts : charts, shown.stretched);
+        std::vector<HWND> windows = tooltip.chartHandles();
+        windows.push_back(tooltip.handle());
+        const ULONGLONG before = GetTickCount64();
+        for (const HWND window : windows)
+            UpdateWindow(window);
+        slowest = (std::max)(slowest, GetTickCount64() - before);
+        DwmFlush();
+        DwmFlush();
+        RECT all{};
+        GetWindowRect(tooltip.handle(), &all);
+        int highest = all.top;
+        int leftmost = all.left;
+        int rightmost = all.right;
+        for (const HWND window : windows)
+        {
+            RECT area{};
+            GetWindowRect(window, &area);
+            leftmost = (std::min)(leftmost, static_cast<int>(area.left));
+            rightmost = (std::max)(rightmost, static_cast<int>(area.right));
+            const Canvas canvas(area.right - area.left, area.bottom - area.top);
+            PrintWindow(window, canvas.dc, 2 /* PW_RENDERFULLCONTENT */);
+            BitBlt(sheet.dc, area.left, top + area.top - highest, canvas.width, canvas.height, canvas.dc, 0, 0, SRCCOPY);
+        }
+        if (shown.stretched)
+            edges = edges && leftmost == Charts::GAP && rightmost == GetSystemMetrics(SM_CXSCREEN) - Charts::GAP && all.bottom == 1000 - Charts::GAP;
+        top += all.bottom - all.top + 12;
+        tooltip.hide();
+    }
+    GdiFlush();
+    check(edges, "charts: stretched, with the same gap at both edges and below");
+    char what[64];
+    sprintf_s(what, "charts: drawn in %llu ms at most", slowest);
+    check(slowest < 250, what); // Once a second, and only while they are open.
+    save(sheet, "charts.bmp");
+}
+
 static void checkAbout()
 {
     Canvas sheet(820, 220);
@@ -281,13 +460,15 @@ static void checkLive()
     for (int i = 0; i < 4; i++)
         WaitForSingleObject(ready, 10000);
     const Readings now = sampler.latest();
+    const auto charts = sampler.charts({});
     sampler.stop();
     for (const TooltipRow& row : Format::tooltip(now, {}))
         printf("      %ls %ls %ls\n", row.label.c_str(), row.detail.c_str(), row.value.c_str());
     check(now.cpu >= 0 && now.cpu <= 100, "live: CPU");
     check(now.memory > 0 && now.memory <= 100 && now.memoryUsed < now.memoryTotal, "live: memory");
     check(now.cores > 0 && now.gigahertz > 0.1 && now.gigahertz < 10, "live: cores and clock");
-    check(now.disk >= 0 && now.disk <= 100, "live: disk");
+    check(now.disk >= 0 && now.disk <= 100 && !now.disks.empty(), "live: disk");
+    check(charts.size() >= 5 && charts[0].lines[0].heights.back() >= 0, "live: charts");
     check(!now.drives.empty(), "live: at least one drive");
     check(now.up >= 0 && now.down >= 0 && now.upToday >= 0 && now.downToday >= 0, "live: network");
 }
@@ -302,6 +483,8 @@ int main()
     checkFahrenheit();
     checkSpeedRoom();
     checkTooltip();
+    checkLayout();
+    checkCharts();
     checkAbout();
     checkLive();
     printf("%d failed\n", failures);

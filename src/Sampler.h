@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "Format.h"
+#include "History.h"
 #include "Settings.h"
 
 // A set of performance counters that are read together.
@@ -177,6 +178,12 @@ public:
         return readings;
     }
 
+    std::vector<Chart> charts(const Options& options)
+    {
+        const std::lock_guard<std::mutex> guard(lock);
+        return history.charts(readings, options);
+    }
+
 private:
     static constexpr DWORD INTERVAL_MS = 1000;
     static constexpr int SLOW_EVERY = 2;    // The graphics card and the temperature, every 2 seconds.
@@ -189,7 +196,7 @@ private:
         CounterQuery fast;
         const PDH_HCOUNTER performance = fast.add(L"\\Processor Information(_Total)\\% Processor Performance");
         const PDH_HCOUNTER frequency = fast.add(L"\\Processor Information(_Total)\\Processor Frequency");
-        const PDH_HCOUNTER idle = fast.add(L"\\PhysicalDisk(_Total)\\% Idle Time");
+        const PDH_HCOUNTER idle = fast.add(L"\\PhysicalDisk(*)\\% Idle Time");
         CounterQuery slow;
         const PDH_HCOUNTER engines = slow.add(L"\\GPU Engine(*)\\Utilization Percentage");
         const PDH_HCOUNTER thermal = slow.add(L"\\Thermal Zone Information(*)\\High Precision Temperature");
@@ -208,8 +215,7 @@ private:
             double megahertz = 0;
             if (CounterQuery::value(performance, percent) && CounterQuery::value(frequency, megahertz))
                 now.gigahertz = percent / 100 * megahertz / 1000;
-            if (CounterQuery::value(idle, percent))
-                now.disk = toPercent(100 - percent);
+            readDisks(now, fast, idle);
             if (round % SLOW_EVERY == 0)
             {
                 slow.collect();
@@ -225,6 +231,7 @@ private:
             {
                 const std::lock_guard<std::mutex> guard(lock);
                 readings = now;
+                history.add(now, static_cast<long long>(GetTickCount64() / 1000));
             }
             changed();
             if (++round % SAVE_EVERY == 0)
@@ -261,6 +268,27 @@ private:
         now.memoryTotal = static_cast<double>(memory.ullTotalPhys);
         now.memoryUsed = static_cast<double>(memory.ullTotalPhys - memory.ullAvailPhys);
         now.memory = static_cast<int>(memory.dwMemoryLoad);
+    }
+
+    // The value is the one of the busiest disk: an average would hide a busy disk behind a quiet one.
+    static void readDisks(Readings& now, CounterQuery& query, PDH_HCOUNTER counter)
+    {
+        std::vector<Disk> disks;
+        int busiest = NO_VALUE;
+        query.each(counter, [&](const std::wstring& name, double idle) { // "0 C: D:"
+            if (name.empty() || !iswdigit(name[0]))
+                return; // "_Total".
+            const size_t number = _wtoi(name.c_str());
+            const size_t space = name.find(L' ');
+            if (disks.size() <= number)
+                disks.resize(number + 1);
+            disks[number] = {space == std::wstring::npos ? L"Disk " + name : name.substr(space + 1), toPercent(100 - idle)};
+            busiest = (std::max)(busiest, disks[number].busy);
+        });
+        if (busiest == NO_VALUE)
+            return; // Keep the last values: there are none before the second reading.
+        now.disks = std::move(disks);
+        now.disk = busiest;
     }
 
     // Built-in and external disks. No USB sticks, network drives or cloud drives: Google Drive, for example, claims to be
@@ -349,6 +377,7 @@ private:
     std::thread worker;
     std::mutex lock;
     Readings readings;
+    History history;
     HANDLE stopped = nullptr;
     Format::Sustained gpuLevel;
     Format::Sustained diskLevel;

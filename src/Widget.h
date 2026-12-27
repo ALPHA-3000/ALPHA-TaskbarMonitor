@@ -4,6 +4,8 @@
 #include <windows.h>
 #include <windowsx.h>
 
+#include <functional>
+
 #include "Drawing.h"
 #include "Format.h"
 #include "Settings.h"
@@ -14,8 +16,10 @@ constexpr UINT WM_WIDGET_MENU = WM_APP + 2;
 class Widget
 {
 public:
-    void initialize(HINSTANCE module, HWND owner)
+    // "source" makes the charts. It is only asked while they are visible.
+    void initialize(HINSTANCE module, HWND owner, std::function<std::vector<Chart>()> source)
     {
+        charts = std::move(source);
         instance = module;
         controller = owner;
         WNDCLASSW type{};
@@ -39,7 +43,7 @@ public:
         place();
         redraw();
         if (tooltip.visible())
-            tooltip.update(Format::tooltip(readings, options));
+            tooltip.update(Format::tooltip(readings, options), charts());
     }
 
     void hideTooltip()
@@ -130,7 +134,7 @@ private:
         RECT bar{};
         GetWindowRect(window, &target);
         GetWindowRect(taskbar, &bar);
-        tooltip.show(target, bar.top, dpi, theme, Format::tooltip(readings, options));
+        tooltip.show(target, bar.top, dpi, theme, Format::tooltip(readings, options), charts(), options.stretch);
     }
 
     LRESULT handle(UINT message, WPARAM wParam, LPARAM lParam)
@@ -196,6 +200,7 @@ private:
     HWND taskbar = nullptr;
     HWND window = nullptr;
     Tooltip tooltip;
+    std::function<std::vector<Chart>()> charts;
     Readings readings;
     Options options;
     RECT area{};

@@ -25,7 +25,9 @@ enum Command
     COMMAND_START_WITH_WINDOWS,
     COMMAND_TASK_MANAGER,
     COMMAND_ABOUT,
-    COMMAND_EXIT
+    COMMAND_EXIT,
+    COMMAND_STRETCH,
+    COMMAND_NO_CHARTS // Followed by one for each of CHART_TIMES.
 };
 
 class Program
@@ -44,7 +46,7 @@ public:
             return 1;
         readTheme();
         Settings::applyStartWithWindows();
-        widget.initialize(instance, window);
+        widget.initialize(instance, window, [this] { return sampler.charts(options); });
         sampler.start([target = window] { PostMessageW(target, WM_NEW_READINGS, 0, 0); });
 
         MSG message{};
@@ -85,6 +87,20 @@ private:
             CheckMenuRadioItem(menu, COMMAND_CELSIUS, COMMAND_FAHRENHEIT, options.fahrenheit ? COMMAND_FAHRENHEIT : COMMAND_CELSIUS, MF_BYCOMMAND);
             separator();
         }
+        const HMENU times = CreatePopupMenu();
+        AppendMenuW(times, MF_STRING, COMMAND_NO_CHARTS, L"Off");
+        UINT command = COMMAND_NO_CHARTS;
+        UINT chosen = COMMAND_NO_CHARTS;
+        for (const ChartTime& time : CHART_TIMES)
+        {
+            AppendMenuW(times, MF_STRING, ++command, time.menu);
+            if (time.seconds == options.chartSeconds)
+                chosen = command;
+        }
+        CheckMenuRadioItem(times, COMMAND_NO_CHARTS, command, chosen, MF_BYCOMMAND);
+        AppendMenuW(times, MF_SEPARATOR, 0, nullptr);
+        AppendMenuW(times, MF_STRING | (options.stretch ? MF_CHECKED : 0) | (chosen == COMMAND_NO_CHARTS ? MF_GRAYED : 0), COMMAND_STRETCH, L"Stretch");
+        AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(times), L"Charts");
         item(COMMAND_COLORS, L"Color High Values", options.colors ? MF_CHECKED : 0);
         item(COMMAND_START_WITH_WINDOWS, L"Start With Windows", Settings::startsWithWindows() ? MF_CHECKED : 0);
         separator();
@@ -94,9 +110,9 @@ private:
         POINT mouse{};
         GetCursorPos(&mouse);
         SetForegroundWindow(window); // Otherwise a click elsewhere does not close the menu.
-        const int command = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, mouse.x, mouse.y, window, nullptr);
+        const int picked = TrackPopupMenuEx(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN, mouse.x, mouse.y, window, nullptr);
         DestroyMenu(menu);
-        execute(command);
+        execute(picked);
     }
 
     void execute(int command)
@@ -131,6 +147,16 @@ private:
         case COMMAND_EXIT:
             DestroyWindow(window);
             break;
+        case COMMAND_STRETCH:
+            Settings::setStretch(!options.stretch);
+            options = Settings::options();
+            break;
+        default:
+            if (command >= COMMAND_NO_CHARTS)
+            {
+                Settings::setChartSeconds(command == COMMAND_NO_CHARTS ? 0 : CHART_TIMES[command - COMMAND_NO_CHARTS - 1].seconds);
+                options = Settings::options();
+            }
         }
     }
 

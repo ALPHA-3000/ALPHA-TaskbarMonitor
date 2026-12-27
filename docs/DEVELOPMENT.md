@@ -4,7 +4,7 @@ For everybody who changes the program, people and AI agents. How to use it is in
 
 ## Principles
 
-- **Small and quiet.** No settings window, fonts, skins, graphs, tray icon or update check. A good default beats an option.
+- **Small and quiet.** No settings window, fonts, skins, tray icon or update check. A good default beats an option.
 - **Nothing special on the PC.** No driver, no administrator rights, no internet access. A value that Windows does not give to a normal program is not shown.
 - **Never a wrong number.** Without a trustworthy value, the row is missing or shows `--`.
 - **It lives in the taskbar.** The window thread must never wait: if it hangs, the taskbar hangs too.
@@ -17,6 +17,7 @@ For everybody who changes the program, people and AI agents. How to use it is in
 | `src/Widget.h` | The window in the taskbar: place, mouse, tooltip |
 | `src/Drawing.h` | Draws the three rows and the line above them |
 | `src/Tooltip.h`, `src/About.h` | The tooltip and the About window |
+| `src/History.h`, `src/Charts.h` | The last hour of the values, and the charts next to the tooltip, one window for each tile |
 | `src/Sampler.h` | Reads all values, on a thread of its own |
 | `src/Format.h` | The values, their text and the limits for amber and red |
 | `src/Settings.h`, `src/StoreStartup.h` | Settings file and starting with Windows, for the normal and the Store version |

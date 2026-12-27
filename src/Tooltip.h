@@ -1,4 +1,5 @@
-// The tooltip above the widget: the product name, a line and two aligned columns, dark or light like the taskbar.
+// The tooltip above the widget: the product name, a line and two aligned columns, dark or light like the taskbar. The
+// charts belong to it: they appear, move and disappear together with it.
 #pragma once
 
 #include <windows.h>
@@ -8,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "Charts.h"
 #include "Drawing.h"
 #include "Format.h"
 #include "Version.h"
@@ -25,6 +27,7 @@ public:
         RegisterClassW(&type);
         window = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT, type.lpszClassName, L"", WS_POPUP,
             0, 0, 0, 0, nullptr, nullptr, instance, this);
+        charts.create(instance, closeTarget);
         const int corners = 3; // DWMWCP_ROUNDSMALL
         DwmSetWindowAttribute(window, 33 /* DWMWA_WINDOW_CORNER_PREFERENCE */, &corners, sizeof(corners));
     }
@@ -37,6 +40,7 @@ public:
         keepOpen = false;
         hint.clear();
         ShowWindow(window, SW_HIDE);
+        charts.hide();
     }
 
     // Keeps the open tooltip until Esc or a click elsewhere. For that it takes the keyboard focus, as every flyout of
@@ -50,12 +54,15 @@ public:
     // Muted lines below the values, until the tooltip closes.
     void setHint(std::vector<std::wstring> lines) { hint = std::move(lines); }
     HWND handle() const { return window; }
+    const std::vector<HWND>& chartHandles() const { return charts.handles(); }
 
-    // Centered above an area of the screen. "top" is the upper edge of the taskbar.
-    void show(const RECT& target, int top, int screenDpi, const Theme& theme, std::vector<TooltipRow> content)
+    // Centered above an area of the screen. "top" is the upper edge of the taskbar. Stretched, it stands at the edge of the
+    // screen and the charts fill the rest.
+    void show(const RECT& target, int top, int screenDpi, const Theme& theme, std::vector<TooltipRow> content, std::vector<Chart> chartContent = {}, bool stretch = false)
     {
         anchor = target;
         anchorTop = top;
+        stretched = stretch;
         colors = theme;
         if (screenDpi != dpi)
         {
@@ -67,10 +74,10 @@ public:
         }
         DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &colors.border, sizeof(colors.border));
         valueWidth = 0;
-        update(std::move(content));
+        update(std::move(content), std::move(chartContent));
     }
 
-    void update(std::vector<TooltipRow> content)
+    void update(std::vector<TooltipRow> content, std::vector<Chart> chartContent)
     {
         rows = std::move(content);
         const HDC dc = GetDC(window);
@@ -97,12 +104,17 @@ public:
             + (hint.empty() ? 0 : headerHeight() + (static_cast<int>(hint.size()) - 1) * scaled(ROW_HEIGHT));
         MONITORINFO monitor{sizeof(MONITORINFO)};
         GetMonitorInfoW(MonitorFromRect(&anchor, MONITOR_DEFAULTTONEAREST), &monitor);
-        const int margin = scaled(DISTANCE);
+        const int margin = scaled(Charts::GAP);
         const int first = monitor.rcMonitor.left + margin;
         const int last = (std::max)(first, static_cast<int>(monitor.rcMonitor.right) - margin - width);
-        const int x = std::clamp(static_cast<int>(anchor.left + anchor.right - width) / 2, first, last);
-        SetWindowPos(window, HWND_TOPMOST, x, anchorTop - margin - height, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        const RECT& area = monitor.rcMonitor;
+        const bool toEdges = stretched && !chartContent.empty();
+        const bool onLeft = anchor.left + anchor.right < area.left + area.right;
+        const int x = toEdges ? (onLeft ? first : last) : std::clamp(static_cast<int>(anchor.left + anchor.right - width) / 2, first, last);
+        const int y = anchorTop - margin - height;
+        SetWindowPos(window, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         InvalidateRect(window, nullptr, FALSE);
+        charts.show({x, y, x + width, y + height}, area, dpi, colors, std::move(chartContent), toEdges);
     }
 
 private:
@@ -111,7 +123,6 @@ private:
     static constexpr int COLUMN_GAP = 18;
     static constexpr int PADDING_X = 11;
     static constexpr int PADDING_Y = 8;
-    static constexpr int DISTANCE = 8;
     static constexpr int LINE_ABOVE = 4; // Between the product name and the line.
     static constexpr int LINE_BELOW = 5;
 
@@ -208,9 +219,11 @@ private:
     HWND controller = nullptr;
     HFONT font = nullptr;
     HFONT titleFont = nullptr;
+    Charts charts;
     std::vector<TooltipRow> rows;
     RECT anchor{};
     int anchorTop = 0;
+    bool stretched = false;
     int dpi = 0;
     int valueWidth = 0; // With the detail.
     Theme colors = Themes::DARK;

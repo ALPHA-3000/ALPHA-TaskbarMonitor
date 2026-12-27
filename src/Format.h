@@ -23,12 +23,20 @@ struct Drive
     double total; // Bytes.
 };
 
+// A physical disk, which can hold several drives.
+struct Disk
+{
+    std::wstring name; // "C: D:", or "Disk 1" without a drive letter.
+    int busy = NO_VALUE;
+};
+
 struct Readings
 {
     int cpu = NO_VALUE;     // Percent, as all the values below unless noted.
     int memory = NO_VALUE;
     int gpu = NO_VALUE;
-    int disk = NO_VALUE;    // How busy all disks are together, not how full.
+    int disk = NO_VALUE;    // How busy the busiest disk is, not how full.
+    std::vector<Disk> disks; // By their number in Windows.
     std::vector<Drive> drives;
     int celsius = NO_VALUE; // Stays NO_VALUE on a PC that reports no temperature.
     int cores = 0;          // Physical cores, not threads.
@@ -47,6 +55,8 @@ struct Options
 {
     bool fahrenheit = false;
     bool colors = true;
+    int chartSeconds = 60; // One of CHART_TIMES, or 0 for no charts.
+    bool stretch = false;  // Tooltip and charts together as wide as the screen.
 };
 
 // The widest value of a kind and the gap to the detail on its left, which therefore never moves.

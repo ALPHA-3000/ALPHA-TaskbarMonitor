@@ -67,10 +67,13 @@ inline bool firstStart()
 
 inline Options options()
 {
-    return {read(L"Widget", L"TemperatureUnit", L"Celsius") == L"Fahrenheit", read(L"Widget", L"ColorHighValues", L"1") != L"0"};
+    return {read(L"Widget", L"TemperatureUnit", L"Celsius") == L"Fahrenheit", read(L"Widget", L"ColorHighValues", L"1") != L"0",
+        _wtoi(read(L"Widget", L"ChartSeconds", L"60").c_str()), read(L"Widget", L"StretchCharts", L"0") != L"0"};
 }
 inline void setFahrenheit(bool on) { write(L"Widget", L"TemperatureUnit", on ? L"Fahrenheit" : L"Celsius"); }
 inline void setColors(bool on) { write(L"Widget", L"ColorHighValues", on ? L"1" : L"0"); }
+inline void setChartSeconds(int seconds) { write(L"Widget", L"ChartSeconds", std::to_wstring(seconds)); }
+inline void setStretch(bool on) { write(L"Widget", L"StretchCharts", on ? L"1" : L"0"); }
 
 // Free pixels at the left end of the taskbar, at 100% scaling: room for the weather button of Windows.
 inline int leftMargin() { return _wtoi(read(L"Widget", L"LeftMargin", L"160").c_str()); }
