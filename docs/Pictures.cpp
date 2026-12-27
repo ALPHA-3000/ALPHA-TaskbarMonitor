@@ -51,8 +51,9 @@ static void background(Canvas& picture, bool dark)
             picture.pixels[y * picture.width + x] = mix(first, last, (static_cast<double>(x) / picture.width + static_cast<double>(y) / picture.height) / 2);
 }
 
-// Places a window picture with round corners, a thin border and a soft shadow, as Windows shows it.
-static void place(Canvas& picture, const Canvas& window, int left, int top, COLORREF border, double radius)
+// Places a window picture with round corners, a thin border and a soft shadow, as Windows shows it. Windows next to each
+// other get their shadows first, or each shadow would fall on the window before.
+static void place(Canvas& picture, const Canvas& window, int left, int top, COLORREF border, double radius, double darkness = 0.28, bool onlyShadow = false)
 {
     const auto outside = [&](double x, double y) { // Distance from the rounded edge, negative inside.
         const double dx = (std::max)({radius - x, x - (window.width - radius), 0.0});
@@ -68,10 +69,10 @@ static void place(Canvas& picture, const Canvas& window, int left, int top, COLO
                 continue;
             DWORD& pixel = picture.pixels[(top + y) * picture.width + left + x];
             const double shadow = outside(x + 0.5, y - 9.5);
-            pixel = mix(pixel, 0, 0.28 * std::clamp(1 - shadow / 30, 0.0, 1.0) * std::clamp(1 - shadow / 30, 0.0, 1.0));
+            pixel = mix(pixel, 0, darkness * std::clamp(1 - shadow / 30, 0.0, 1.0) * std::clamp(1 - shadow / 30, 0.0, 1.0));
             const double distance = outside(x + 0.5, y + 0.5);
             const double cover = std::clamp(0.5 - distance, 0.0, 1.0);
-            if (cover <= 0)
+            if (cover <= 0 || onlyShadow)
                 continue;
             const bool inside = x >= 0 && y >= 0 && x < window.width && y < window.height;
             const DWORD content = inside ? window.pixels[y * window.width + x] & 0xFFFFFF : line;
@@ -134,13 +135,13 @@ static Readings tenMinutes(History& history, Readings now)
 }
 
 // A taskbar as it looks on a new PC: the weather, Start, some programs of Windows and the clock.
-static void drawTaskbar(Canvas& picture, int top, int scale)
+static void drawTaskbar(Canvas& picture, int top, int scale, const Theme& theme)
 {
     const auto px = [&](double pixels) { return static_cast<int>(std::lround(pixels * scale / 96)); };
     const int height = picture.height - top;
     const int middle = top + height / 2;
     for (int y = top; y < picture.height; y++)
-        std::fill(picture.pixels + y * picture.width, picture.pixels + (y + 1) * picture.width, y < top + px(1) ? 0x3A3A3A : 0x232323);
+        std::fill(picture.pixels + y * picture.width, picture.pixels + (y + 1) * picture.width, y < top + px(1) ? (theme.dark ? 0x3A3A3A : 0xD5DAE0) : theme.dark ? 0x232323 : 0xEFF3F8);
 
     // The sun of the weather.
     const double radius = px(9);
@@ -164,7 +165,7 @@ static void drawTaskbar(Canvas& picture, int top, int scale)
     GdiFlush();
 
     SetBkMode(picture.dc, TRANSPARENT);
-    SetTextColor(picture.dc, RGB(255, 255, 255));
+    SetTextColor(picture.dc, theme.text);
     const HFONT font = createFont(scale);
     const HFONT glyphs = createFont(scale, FW_NORMAL, 16, L"Segoe Fluent Icons");
     const HGDIOBJ previous = SelectObject(picture.dc, font);
@@ -219,9 +220,8 @@ static void drawTaskbar(Canvas& picture, int top, int scale)
 }
 
 // The whole width of the screen, at 150% scaling so that the text is still readable in the README.
-static void chartsPicture(const Readings& now, const std::vector<Chart>& charts, const Options& options, const std::string& path)
+static void chartsPicture(const Readings& now, const std::vector<Chart>& charts, const Options& options, const Theme& theme, const std::string& path)
 {
-    const Theme& theme = Themes::DARK;
     constexpr int SCALE = 144;
     constexpr int TASKBAR = 72;
     constexpr int TOP = 1000;
@@ -243,16 +243,17 @@ static void chartsPicture(const Readings& now, const std::vector<Chart>& charts,
     Canvas picture(width, 60 + TOP - first.top + TASKBAR);
     background(picture, theme.dark);
     const int barTop = picture.height - TASKBAR;
-    drawTaskbar(picture, barTop, SCALE);
-    for (const HWND window : windows)
-    {
-        RECT area{};
-        GetWindowRect(window, &area);
-        const Canvas panel(area.right - area.left, area.bottom - area.top);
-        PrintWindow(window, panel.dc, 2 /* PW_RENDERFULLCONTENT */);
-        GdiFlush();
-        place(picture, panel, area.left, barTop - TOP + area.top, theme.border, 6);
-    }
+    drawTaskbar(picture, barTop, SCALE, theme);
+    for (const bool onlyShadow : {true, false})
+        for (const HWND window : windows)
+        {
+            RECT area{};
+            GetWindowRect(window, &area);
+            const Canvas panel(area.right - area.left, area.bottom - area.top);
+            PrintWindow(window, panel.dc, 2 /* PW_RENDERFULLCONTENT */);
+            GdiFlush();
+            place(picture, panel, area.left, barTop - TOP + area.top, theme.border, 6, onlyShadow ? (theme.dark ? 0.2 : 0.08) : 0, onlyShadow);
+        }
     tooltip.hide();
     Canvas widget(size.cx, size.cy);
     WidgetDrawing::draw(widget, now, options, SCALE, theme);
@@ -293,7 +294,8 @@ int main()
     History history;
     const Readings busy = tenMinutes(history, now);
     const Options wide{false, true, 600, true};
-    chartsPicture(busy, history.charts(busy, wide), wide, "charts.bmp");
+    chartsPicture(busy, history.charts(busy, wide), wide, Themes::DARK, "charts-dark.bmp");
+    chartsPicture(busy, history.charts(busy, wide), wide, Themes::LIGHT, "charts-light.bmp");
 
     now.cpu = 87;
     now.drives = {{L'C', 868 * GB, 924 * GB}, {L'D', 1260 * GB, 3725 * GB}};

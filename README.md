@@ -25,11 +25,13 @@ Free, for Windows 11. New here? See [how to start it](#download).
 
 Rest the mouse on the numbers, and the charts open next to them. Here the last 10 minutes, as wide as the taskbar:
 
-<img src="docs/charts.png" width="100%" alt="The tooltip and six charts above the taskbar: CPU, graphics card, memory, temperature, disk activity, upload and download">
+<img src="docs/charts-dark.png" width="100%" alt="The tooltip and six charts above the taskbar: CPU, graphics card, memory, temperature, disk activity, upload and download">
 
 ## More Pictures
 
 In light mode:
+
+<img src="docs/charts-light.png" width="100%" alt="The tooltip and the six charts above the taskbar in light mode">
 
 | Celsius | Fahrenheit |
 | :---: | :---: |
