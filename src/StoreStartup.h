@@ -34,6 +34,14 @@ inline bool available()
     return packaged;
 }
 
+// The Store closes a running program to update it. Windows then starts it again, but only when it has asked for that. After
+// a restart of the PC, the startup task does it, and a second start would open the tooltip.
+inline void comeBackAfterUpdate()
+{
+    if (available())
+        RegisterApplicationRestart(nullptr, RESTART_NO_CRASH | RESTART_NO_HANG | RESTART_NO_REBOOT);
+}
+
 // On a thread of its own and with a time limit: the window thread belongs to the taskbar and must never wait for long.
 inline bool ask(std::function<bool(const StartupTask&)> question)
 {

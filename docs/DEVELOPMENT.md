@@ -45,6 +45,8 @@ Add-AppxPackage -Register .\build\store\AppxManifest.xml
 Get-AppxPackage Test.ALPHATaskbarMonitor | Remove-AppxPackage
 ```
 
+The Store updates its version by itself. It closes the running program for that, and Windows starts it again (`comeBackAfterUpdate` in `StoreStartup.h`). The other versions have no update function, because the program never goes online.
+
 Only one copy runs at a time, so exit the normal one first. An existing settings file of the normal version is used and changed by the package.
 
 ## Traps
@@ -63,7 +65,8 @@ Only one copy runs at a time, so exit the normal one first. An existing settings
 ## Not Tested Yet
 
 - The start at sign-in after a restart, for the installed and the Store version
-- A restart of Windows Explorer, sleep and wake-up, and remote desktop
+- A restart of Windows Explorer, and remote desktop. Sleep and wake-up worked on a laptop, also for a whole night.
+- An update of the Store version while it runs: it must come back by itself. Windows only does that after at least 60 seconds.
 - High contrast and switching between dark and light while the program runs
 - The left side without the weather button, a taskbar that hides itself, and scaling that changes while the program runs
 - PCs without a temperature sensor, with several disks or with several graphics cards

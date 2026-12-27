@@ -46,6 +46,7 @@ public:
             return 1;
         readTheme();
         Settings::applyStartWithWindows();
+        StoreStartup::comeBackAfterUpdate();
         widget.initialize(instance, window, [this] { return sampler.charts(options); });
         sampler.start([target = window] { PostMessageW(target, WM_NEW_READINGS, 0, 0); });
 
