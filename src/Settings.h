@@ -68,7 +68,7 @@ inline bool firstStart()
 inline Options options()
 {
     return {read(L"Widget", L"TemperatureUnit", L"Celsius") == L"Fahrenheit", read(L"Widget", L"ColorHighValues", L"1") != L"0",
-        _wtoi(read(L"Widget", L"ChartSeconds", L"60").c_str()), read(L"Widget", L"StretchCharts", L"0") != L"0",
+        _wtoi(read(L"Widget", L"ChartSeconds", std::to_wstring(Options{}.chartSeconds).c_str()).c_str()), read(L"Widget", L"StretchCharts", L"0") != L"0",
         read(L"Widget", L"TopApps", L"1") != L"0"};
 }
 inline void setFahrenheit(bool on) { write(L"Widget", L"TemperatureUnit", on ? L"Fahrenheit" : L"Celsius"); }

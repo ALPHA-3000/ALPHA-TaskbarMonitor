@@ -65,7 +65,7 @@ struct Options
 {
     bool fahrenheit = false;
     bool colors = true;
-    int chartSeconds = 60; // One of CHART_TIMES, or 0 for no charts.
+    int chartSeconds = 600; // One of CHART_TIMES, or 0 for no charts.
     bool stretch = false;  // Tooltip and charts together as wide as the screen.
     bool apps = true;      // The apps that use the most, in the tooltip.
 };

@@ -15,7 +15,7 @@ Free, for Windows 11. New here? See [how to start it](#download).
 
 - **Three rows in the taskbar:** `C` is the CPU, `M` the memory, `T` the temperature.
 - **More in the tooltip:** rest the mouse on the numbers, or click them to keep the tooltip open. It adds the CPU clock, graphics card, disks and network, and names the apps that use the most CPU and memory.
-- **Charts of the last minute, or up to an hour:** they open next to the tooltip and show the short peaks that a single number hides. The line is the peak, the area below it the average. You choose the time in the menu, or switch them off. *Stretch* makes them as wide as the taskbar.
+- **Charts of the last 10 minutes:** they open next to the tooltip and show the short peaks that a single number hides. The line is the peak, the area below it the average. In the menu you choose another time, from 1 minute to 1 hour, or switch them off. *Stretch* makes them as wide as the taskbar.
 - **Colors when it matters:** a line turns amber above 80% and red above 90%. The temperature turns red from 100 °C.
 - **Nothing important stays hidden:** an amber or red line above the numbers means that something in the tooltip is high, such as an almost full disk.
 - **Looks like Windows:** it follows the dark, light and high contrast modes of your taskbar.

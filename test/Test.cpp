@@ -363,11 +363,12 @@ static void checkCharts()
 {
     History history;
     const Readings now = busyMinute(history);
-    const auto charts = history.charts(now, {});
+    const auto charts = history.charts(now, {false, true, 60});
     check(charts.size() == 6 && charts[0].lines[0].heights.size() == 61 && charts[0].peakLabel == L"1m Peak", "charts: the last minute of every value");
     check(charts[0].peak == L"97%" && charts[0].peakLevel == Level::Critical && charts[0].level == Level::Normal, "charts: a peak that is over");
     check(charts[3].peak == L"101\u00B0C" && history.charts(now, {true, true})[3].peak == L"214\u00B0F", "charts: Celsius and Fahrenheit");
     check(history.charts(now, {true, false})[0].critical > 1 && charts[5].lines.size() == 2 && history.charts(now, {false, true, 0}).empty(), "charts: a single color, no charts, upload and download together");
+    check(history.charts(now, {})[0].peakLabel == L"10m Peak", "charts: ten minutes by default");
     Readings noSensor = now;
     noSensor.celsius = NO_VALUE;
     check(history.charts(noSensor, {}).size() == 5, "charts: none for the temperature without a sensor");
@@ -380,7 +381,7 @@ static void checkCharts()
         disks.disk = 54;
         young.add(disks, second);
     }
-    const auto severalDisks = young.charts(disks, {});
+    const auto severalDisks = young.charts(disks, {false, true, 60});
     check(severalDisks[4].lines.size() == 3 && severalDisks[4].peak == L"100%" && severalDisks[4].lines[1].name == L"D: E:", "charts: several disks in one");
 
     // An hour and more with one busy second, 40 minutes of sleep and a second that was left out.

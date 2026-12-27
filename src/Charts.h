@@ -1,4 +1,4 @@
-// The charts next to the tooltip: tiles with the last minute of every value, or up to an hour.
+// The charts next to the tooltip: tiles with the last minutes of every value, or up to an hour.
 #pragma once
 
 #include <windows.h>
