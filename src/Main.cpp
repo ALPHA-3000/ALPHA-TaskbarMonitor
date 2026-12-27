@@ -251,7 +251,8 @@ static int closeRunning()
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR arguments, int)
 {
     if (wcscmp(arguments, L"--exit") == 0)
-        return closeRunning();    CreateMutexW(nullptr, FALSE, L"Local\\AlphaTaskbarMonitor");
+        return closeRunning();
+    CreateMutexW(nullptr, FALSE, L"Local\\AlphaTaskbarMonitor");
     if (GetLastError() == ERROR_ALREADY_EXISTS)
     {
         // It runs already: show where.

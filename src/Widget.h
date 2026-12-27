@@ -67,7 +67,8 @@ public:
     bool hasTemperature() const { return readings.celsius != NO_VALUE; }
     bool placed() const { return window != nullptr && IsWindowVisible(window); }
 
-    void destroy()    {
+    void destroy()
+    {
         if (IsWindow(window))
             DestroyWindow(window);
         window = nullptr;
@@ -172,7 +173,8 @@ private:
             hideTooltip();
             return 0;
         case WM_LBUTTONDBLCLK:
-            hideTooltip();            ShellExecuteW(nullptr, nullptr, L"taskmgr.exe", nullptr, nullptr, SW_SHOWNORMAL);
+            hideTooltip();
+            ShellExecuteW(nullptr, nullptr, L"taskmgr.exe", nullptr, nullptr, SW_SHOWNORMAL);
             return 0;
         case WM_RBUTTONUP:
             PostMessageW(controller, WM_WIDGET_MENU, 0, 0);

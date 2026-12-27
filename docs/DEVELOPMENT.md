@@ -33,6 +33,8 @@ For everybody who changes the program, people and AI agents. How to use it is in
 
 The names of the files must not change: the download buttons lead to `releases/latest/download/<name>`. The `AppId` in `installer/Setup.iss` must not change either, or an update becomes a second installation.
 
+The name of the publisher is in `res/App.rc` (`CompanyName`), in `installer/Setup.iss` (`AppPublisher`) and in the `-PublisherName` of the Store package, which must be exactly the publisher display name in Partner Center. The copyright, the license and the privacy policy name the company, which is the legal owner.
+
 ## Microsoft Store
 
 `store\package.ps1` creates the package after `build.cmd`. It needs three values from Partner Center: the app > *Product management* > *Product identity*. Microsoft signs the package. The Store asks for a privacy policy, which is [PRIVACY.md](../PRIVACY.md).

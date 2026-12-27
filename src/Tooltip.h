@@ -157,7 +157,8 @@ private:
             FillRect(canvas.dc, &line, lineBrush);
             DeleteObject(lineBrush);
         };
-        drawLine(scaled(PADDING_Y) + scaled(ROW_HEIGHT) + scaled(LINE_ABOVE));        top += headerHeight();
+        drawLine(scaled(PADDING_Y) + scaled(ROW_HEIGHT) + scaled(LINE_ABOVE));
+        top += headerHeight();
         for (const TooltipRow& row : rows)
         {
             SetTextAlign(canvas.dc, TA_LEFT | TA_TOP);
@@ -208,7 +209,8 @@ private:
                 self->hide();
             return 0;
         case WM_NCHITTEST:
-            return self->keepOpen ? HTCLIENT : HTTRANSPARENT;        case WM_CLOSE: // Asked to close from outside: that means the program.
+            return self->keepOpen ? HTCLIENT : HTTRANSPARENT;
+        case WM_CLOSE: // Asked to close from outside: that means the program.
             PostMessageW(self->controller, WM_CLOSE, 0, 0);
             return 0;
         }
