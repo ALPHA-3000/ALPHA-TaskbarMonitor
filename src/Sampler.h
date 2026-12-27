@@ -22,7 +22,7 @@
 
 #include "Format.h"
 #include "History.h"
-#include "Programs.h"
+#include "Apps.h"
 #include "Settings.h"
 
 // A set of performance counters that are read together.
@@ -176,9 +176,9 @@ public:
         CloseHandle(watched);
     }
 
-    // The programs are only read while this is on. It starts with a reading at once, because the share of the processor needs
+    // The apps are only read while this is on. It starts with a reading at once, because the share of the processor needs
     // two of them.
-    void watchPrograms(bool on)
+    void watchApps(bool on)
     {
         if (!watching.exchange(on) && on)
             SetEvent(watched);
@@ -214,7 +214,7 @@ private:
         const PDH_HCOUNTER thermal = slow.add(L"\\Thermal Zone Information(*)\\High Precision Temperature");
         const std::wstring wantedZone = Settings::thermalZone();
         NetworkMeter network;
-        ProgramMeter programs;
+        AppMeter apps;
 
         Readings now;
         now.cores = physicalCores();
@@ -242,10 +242,10 @@ private:
                 now.hidden = (std::max)(now.hidden, Format::percentLevel(Format::percentFull(drive)));
             network.read(now);
             if (watching)
-                programs.read(now.top);
+                apps.read(now.top);
             else
             {
-                programs.forget();
+                apps.forget();
                 now.top = {};
             }
             {
@@ -257,7 +257,7 @@ private:
             if (++round % SAVE_EVERY == 0)
                 network.save();
         } while (waitForNext([&] {
-            programs.read(now.top);
+            apps.read(now.top);
             {
                 const std::lock_guard<std::mutex> guard(lock);
                 readings.top = now.top;

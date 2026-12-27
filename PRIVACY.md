@@ -6,7 +6,7 @@ Last changed: December 27, 2026
 
 ## What the Program Reads
 
-It asks Windows for these values and shows them to you: the load of the processor, memory, graphics card and disks, the clock and the temperature, the used and total space of your disks, and how many bytes your network adapters have sent and received. While the tooltip is open, it also asks which programs are running and how much of the processor and memory each of them uses, to show you the top ones. You can switch that off in the menu. The names of the programs are neither saved nor sent. It does not read your files, and it does not see what is in your network traffic.
+It asks Windows for these values and shows them to you: the load of the processor, memory, graphics card and disks, the clock and the temperature, the used and total space of your disks, and how many bytes your network adapters have sent and received. While the tooltip is open, it also asks which apps are running and how much of the processor and memory each of them uses, to show you the top ones. You can switch that off in the menu. The names of the apps are neither saved nor sent. It does not read your files, and it does not see what is in your network traffic.
 
 ## What It Stores
 

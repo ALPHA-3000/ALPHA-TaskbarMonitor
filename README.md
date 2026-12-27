@@ -14,7 +14,7 @@ Free, for Windows 11. New here? See [how to start it](#download).
 | <img src="docs/dark-celsius.png" width="380" alt="The three rows in the taskbar with the tooltip above them, in Celsius"> | <img src="docs/dark-fahrenheit.png" width="380" alt="The three rows in the taskbar with the tooltip above them, in Fahrenheit"> |
 
 - **Three rows in the taskbar:** `C` is the CPU, `M` the memory, `T` the temperature.
-- **More in the tooltip:** rest the mouse on the numbers, or click them to keep the tooltip open. It adds the CPU clock, graphics card, disks and network, and names the programs that use the most CPU and memory.
+- **More in the tooltip:** rest the mouse on the numbers, or click them to keep the tooltip open. It adds the CPU clock, graphics card, disks and network, and names the apps that use the most CPU and memory.
 - **Charts of the last minute, or up to an hour:** they open next to the tooltip and show the short peaks that a single number hides. The line is the peak, the area below it the average. You choose the time in the menu, or switch them off. *Stretch* makes them as wide as the taskbar.
 - **Colors when it matters:** a line turns amber above 80% and red above 90%. The temperature turns red from 100 °C.
 - **Nothing important stays hidden:** an amber or red line above the numbers means that something in the tooltip is high, such as an almost full disk.
@@ -70,7 +70,7 @@ For experts: the checksums are in [SHA256SUMS.txt](https://github.com/ALPHA-3000
 - **Rest the mouse on the numbers:** opens the tooltip and the charts.
 - **Click:** keeps them open. Click again, press Esc or click elsewhere to close it.
 - **Double-click:** opens Task Manager. To see its graphs at once, set *Settings > Default start page* in Task Manager to *Performance*.
-- **Right-click:** opens the menu. There you choose the side of the taskbar, Celsius or Fahrenheit, the time of the charts, and whether the tooltip shows the top programs and high values get a color.
+- **Right-click:** opens the menu. There you choose the side of the taskbar, Celsius or Fahrenheit, the time of the charts, and whether the tooltip shows the top apps and high values get a color.
 
 The line above the numbers appears at once for a full disk. A busy graphics card or disk must stay above the limit for ten seconds, so short peaks do not count.
 
@@ -96,7 +96,7 @@ Everything is read from Windows itself, once a second.
 | Disk C, D, ... | Used and total space of every built-in or external disk, without USB sticks, network and cloud drives |
 | Traffic | Up and down together since midnight, while the program was running |
 | Upload, Download | The traffic of the day in this direction, then the current speed. Only real network adapters count, so VPN traffic is not counted twice. |
-| Top CPU, Top Memory | The program that uses the most right now. All its processes count together, so a browser is one program. Only read while the tooltip is open. |
+| Top CPU, Top Memory | The app that uses the most right now. All its processes count together, so a browser is one app. Only read while the tooltip is open. |
 
 ## Good to Know
 

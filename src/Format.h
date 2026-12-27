@@ -30,8 +30,8 @@ struct Disk
     int busy = NO_VALUE;
 };
 
-// The programs that use the most. All processes of a program count together.
-struct TopPrograms
+// The apps that use the most. All processes of an app count together.
+struct TopApps
 {
     std::wstring cpuName;
     int cpu = NO_VALUE; // Percent of the whole processor, as the value of the CPU itself.
@@ -56,7 +56,7 @@ struct Readings
     double down = 0;        // Bytes per second.
     double upToday = 0;     // Bytes since midnight.
     double downToday = 0;   // Bytes since midnight.
-    TopPrograms top;        // Only while the tooltip is open.
+    TopApps top;        // Only while the tooltip is open.
     Level hidden = Level::Normal; // The highest level among the values that only the tooltip shows.
 };
 
@@ -67,13 +67,13 @@ struct Options
     bool colors = true;
     int chartSeconds = 60; // One of CHART_TIMES, or 0 for no charts.
     bool stretch = false;  // Tooltip and charts together as wide as the screen.
-    bool programs = true;  // The programs that use the most, in the tooltip.
+    bool apps = true;      // The apps that use the most, in the tooltip.
 };
 
 // The widest value of a kind and the gap to the detail on its left, which therefore never moves.
 constexpr wchar_t PERCENT_ROOM[] = L"100% ";
 constexpr wchar_t SPEED_ROOM[] = L"99.9 MB/s  ";
-constexpr int NAME_WIDTH = 112; // For the name of a program, in pixels at 100% scaling. A longer one is cut.
+constexpr int NAME_WIDTH = 112; // For the name of an app, in pixels at 100% scaling. A longer one is cut.
 
 struct TooltipRow
 {
@@ -180,7 +180,7 @@ inline std::vector<TooltipRow> tooltip(const Readings& now, const Options& optio
     rows.push_back({L"Traffic:", bytes(now.upToday + now.downToday)});
     rows.push_back({L"Upload:", bytes(now.up, L"/s"), Level::Normal, bytes(now.upToday), SPEED_ROOM});
     rows.push_back({L"Download:", bytes(now.down, L"/s"), Level::Normal, bytes(now.downToday), SPEED_ROOM});
-    if (options.programs)
+    if (options.apps)
     {
         rows.push_back({L"Top CPU:", whole(now.top.cpu, L"%"), Level::Normal, now.top.cpuName, SPEED_ROOM, NAME_WIDTH});
         rows.push_back({L"Top Memory:", now.top.memory > 0 ? bytes(now.top.memory) : L"--", Level::Normal, now.top.memoryName, SPEED_ROOM, NAME_WIDTH});

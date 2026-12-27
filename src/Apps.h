@@ -1,4 +1,4 @@
-// The program that uses most of the processor, and the one that uses most of the memory. A browser or an editor runs as many
+// The app that uses most of the processor, and the one that uses most of the memory. A browser or an editor runs as many
 // processes, so all of them with the same file name count together. Nothing of this is saved.
 #pragma once
 
@@ -15,11 +15,11 @@
 
 #include "Format.h"
 
-class ProgramMeter
+class AppMeter
 {
 public:
     // Memory is there at once, the processor from the second call on.
-    void read(TopPrograms& top)
+    void read(TopApps& top)
     {
         if (!query())
         {
@@ -31,7 +31,7 @@ public:
         const bool first = last.empty();
         const bool tooSoon = !first && seconds < LEAST_SECONDS; // Not enough for a fair share: keep the older reading.
         std::unordered_map<HANDLE, Usage> current;
-        std::unordered_map<std::wstring_view, Program> programs;
+        std::unordered_map<std::wstring_view, App> apps;
         each([&](const Process& process) {
             if (process.id == nullptr)
                 return; // The time in which the processor has nothing to do.
@@ -39,17 +39,17 @@ public:
             const auto before = last.find(process.id);
             const bool known = before != last.end() && before->second.created == process.created;
             current[process.id] = {process.created, time};
-            Program& program = programs[{process.name, process.nameBytes / sizeof(wchar_t)}];
-            program.id = process.id;
-            program.memory += static_cast<double>(process.memory);
-            program.time += static_cast<double>(known ? time - before->second.time : time);
+            App& app = apps[{process.name, process.nameBytes / sizeof(wchar_t)}];
+            app.id = process.id;
+            app.memory += static_cast<double>(process.memory);
+            app.time += static_cast<double>(known ? time - before->second.time : time);
         });
 
-        const auto most = [&](double Program::*value) {
-            return std::max_element(programs.begin(), programs.end(), [&](const auto& a, const auto& b) { return a.second.*value < b.second.*value; });
+        const auto most = [&](double App::*value) {
+            return std::max_element(apps.begin(), apps.end(), [&](const auto& a, const auto& b) { return a.second.*value < b.second.*value; });
         };
-        const auto memory = most(&Program::memory);
-        if (memory == programs.end())
+        const auto memory = most(&App::memory);
+        if (memory == apps.end())
             return;
         top.memory = memory->second.memory;
         top.memoryName = nameOf(memory->second.id, memory->first);
@@ -60,7 +60,7 @@ public:
         }
         else if (!tooSoon)
         {
-            const auto processor = most(&Program::time);
+            const auto processor = most(&App::time);
             const double all = seconds * TICKS_PER_SECOND * GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
             top.cpu = static_cast<int>(std::clamp(100 * processor->second.time / all, 0.0, 100.0) + 0.5);
             top.cpuName = nameOf(processor->second.id, processor->first);
@@ -105,7 +105,7 @@ private:
         LONGLONG time;
     };
 
-    struct Program
+    struct App
     {
         HANDLE id = nullptr; // Of any of its processes.
         double memory = 0;
@@ -144,7 +144,7 @@ private:
         }
     }
 
-    // The name that the program gives itself, as in Task Manager: "Google Chrome" for chrome.exe.
+    // The name that the app gives itself, as in Task Manager: "Google Chrome" for chrome.exe.
     std::wstring nameOf(HANDLE id, std::wstring_view file)
     {
         if (file == L"svchost.exe")
@@ -203,5 +203,5 @@ private:
     std::vector<BYTE> buffer = std::vector<BYTE>(512 * 1024);
     std::unordered_map<HANDLE, Usage> last;
     std::chrono::steady_clock::time_point lastTime;
-    std::map<std::wstring, std::wstring> names; // By the path of the program.
+    std::map<std::wstring, std::wstring> names; // By the path of the app.
 };

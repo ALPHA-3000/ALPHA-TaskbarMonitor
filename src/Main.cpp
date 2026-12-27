@@ -27,7 +27,7 @@ enum Command
     COMMAND_ABOUT,
     COMMAND_EXIT,
     COMMAND_STRETCH,
-    COMMAND_PROGRAMS,
+    COMMAND_APPS,
     COMMAND_NO_CHARTS // Followed by one for each of CHART_TIMES.
 };
 
@@ -48,7 +48,7 @@ public:
         readTheme();
         Settings::applyStartWithWindows();
         StoreStartup::comeBackAfterUpdate();
-        widget.initialize(instance, window, [this] { return sampler.charts(options); }, [this](bool on) { sampler.watchPrograms(on && options.programs); });
+        widget.initialize(instance, window, [this] { return sampler.charts(options); }, [this](bool on) { sampler.watchApps(on && options.apps); });
         sampler.start([target = window] { PostMessageW(target, WM_NEW_READINGS, 0, 0); });
 
         MSG message{};
@@ -103,7 +103,7 @@ private:
         AppendMenuW(times, MF_SEPARATOR, 0, nullptr);
         AppendMenuW(times, MF_STRING | (options.stretch ? MF_CHECKED : 0) | (chosen == COMMAND_NO_CHARTS ? MF_GRAYED : 0), COMMAND_STRETCH, L"Stretch");
         AppendMenuW(menu, MF_POPUP, reinterpret_cast<UINT_PTR>(times), L"Charts");
-        item(COMMAND_PROGRAMS, L"Show Top Programs", options.programs ? MF_CHECKED : 0);
+        item(COMMAND_APPS, L"Show Top Apps", options.apps ? MF_CHECKED : 0);
         item(COMMAND_COLORS, L"Color High Values", options.colors ? MF_CHECKED : 0);
         item(COMMAND_START_WITH_WINDOWS, L"Start With Windows", Settings::startsWithWindows() ? MF_CHECKED : 0);
         separator();
@@ -154,8 +154,8 @@ private:
             Settings::setStretch(!options.stretch);
             options = Settings::options();
             break;
-        case COMMAND_PROGRAMS:
-            Settings::setPrograms(!options.programs);
+        case COMMAND_APPS:
+            Settings::setApps(!options.apps);
             options = Settings::options();
             refresh();
             break;

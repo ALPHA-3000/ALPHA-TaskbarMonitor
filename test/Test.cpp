@@ -54,12 +54,12 @@ static void checkFormat()
     now.drives = {{L'C', 610 * GB, 924 * GB}, {L'D', 95 * GB, 100 * GB}};
     const auto withDrives = Format::tooltip(now, {});
     check(withDrives.size() == 12 && withDrives[5].label == L"Disk C:" && withDrives[5].value == L"66%" && withDrives[6].level == Level::Critical, "one row per drive");
-    check(withDrives[10].value == L"--" && withDrives[11].value == L"--" && withDrives[11].detail.empty(), "top programs: nothing before the first reading");
+    check(withDrives[10].value == L"--" && withDrives[11].value == L"--" && withDrives[11].detail.empty(), "top apps: nothing before the first reading");
     now.top = {L"Microsoft Teams", 9, L"Microsoft Edge", 2.4 * GB};
-    const auto withPrograms = Format::tooltip(now, {});
-    check(withPrograms[10].label == L"Top CPU:" && withPrograms[10].detail == L"Microsoft Teams" && withPrograms[10].value == L"9%" && withPrograms[11].detail == L"Microsoft Edge"
-        && withPrograms[11].value == L"2.40 GB", "top programs: name and value");
-    check(Format::tooltip(now, {false, true, 60, false, false}).size() == 10, "top programs: switched off");
+    const auto withApps = Format::tooltip(now, {});
+    check(withApps[10].label == L"Top CPU:" && withApps[10].detail == L"Microsoft Teams" && withApps[10].value == L"9%" && withApps[11].detail == L"Microsoft Edge"
+        && withApps[11].value == L"2.40 GB", "top apps: name and value");
+    check(Format::tooltip(now, {false, true, 60, false, false}).size() == 10, "top apps: switched off");
 }
 
 static void checkLevels()
@@ -242,9 +242,9 @@ static void checkTooltip()
     int left = 0;
     int widths[4]{};
     int shown = 0;
-    for (const auto& [light, programs] : {std::pair{false, true}, std::pair{true, true}, std::pair{false, false}, std::pair{true, false}})
+    for (const auto& [light, apps] : {std::pair{false, true}, std::pair{true, true}, std::pair{false, false}, std::pair{true, false}})
     {
-        tooltip.show({900, 900, 960, 932}, 900, 96, light ? Themes::LIGHT : Themes::DARK, Format::tooltip(now, {false, true, 60, false, programs}));
+        tooltip.show({900, 900, 960, 932}, 900, 96, light ? Themes::LIGHT : Themes::DARK, Format::tooltip(now, {false, true, 60, false, apps}));
         UpdateWindow(tooltip.handle());
         DwmFlush();
         RECT area{};
@@ -259,7 +259,7 @@ static void checkTooltip()
     tooltip.show({900, 900, 960, 932}, 900, 96, Themes::DARK, Format::tooltip(now, {}));
     RECT other{};
     GetClientRect(tooltip.handle(), &other);
-    printf("      %d pixels wide, %d without the programs\n", widths[0], widths[2]);
+    printf("      %d pixels wide, %d without the apps\n", widths[0], widths[2]);
     check(other.right == widths[0], "tooltip as wide with a short name as with a long one");
     tooltip.hide();
     GdiFlush();
@@ -308,7 +308,7 @@ static void checkLayout()
              Screen{2560, 144}, Screen{3840, 144}, Screen{3840, 192}, Screen{3840, 288}})
         for (const bool left : {true, false})
             for (const bool stretched : {false, true})
-                for (const auto& [count, tooltipWidth] : {std::pair{5, 216}, std::pair{6, 216}, std::pair{5, 286}, std::pair{6, 286}}) // Without and with the top programs.
+                for (const auto& [count, tooltipWidth] : {std::pair{5, 216}, std::pair{6, 216}, std::pair{5, 286}, std::pair{6, 286}}) // Without and with the top apps.
                 {
                     const auto scaled = [&](int pixels) { return MulDiv(pixels, shown.dpi, 96); };
                     const int gap = scaled(Charts::GAP);
@@ -488,17 +488,17 @@ static void checkAbout()
     save(sheet, "about.bmp");
 }
 
-// The list of processes against functions that Microsoft documents, for a program that is known: this one.
-static void checkPrograms()
+// The list of processes against functions that Microsoft documents, for an app that is known: this one.
+static void checkApps()
 {
-    ProgramMeter meter;
-    TopPrograms top;
+    AppMeter meter;
+    TopApps top;
     meter.read(top);
-    check(top.cpu == NO_VALUE && top.memory > 0 && !top.memoryName.empty(), "programs: the memory at once, the processor after the second reading");
+    check(top.cpu == NO_VALUE && top.memory > 0 && !top.memoryName.empty(), "apps: the memory at once, the processor after the second reading");
     meter.forget();
     meter.read(top);
     meter.read(top);
-    check(top.cpu == NO_VALUE, "programs: no value after a moment that is too short");
+    check(top.cpu == NO_VALUE, "apps: no value after a moment that is too short");
     const unsigned processors = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
     std::atomic<bool> run = true;
     std::vector<std::thread> busy;
@@ -520,7 +520,7 @@ static void checkPrograms()
     for (std::thread& thread : busy)
         thread.join();
     printf("      %ls %d%% (expected %.1f%%), %ls %ls\n", top.cpuName.c_str(), top.cpu, expected, top.memoryName.c_str(), Format::bytes(top.memory).c_str());
-    check(top.cpuName == PRODUCT_NAME ? std::abs(top.cpu - expected) < 3 : top.cpu > expected - 3, "programs: the share of the processor"); // Another one may need even more.
+    check(top.cpuName == PRODUCT_NAME ? std::abs(top.cpu - expected) < 3 : top.cpu > expected - 3, "apps: the share of the processor"); // Another one may need even more.
 
     LARGE_INTEGER first, last, second;
     QueryPerformanceFrequency(&second);
@@ -538,18 +538,18 @@ static void checkLive()
     sampler.start([&] { SetEvent(ready); });
     for (int i = 0; i < 4; i++)
         WaitForSingleObject(ready, 10000);
-    check(sampler.latest().top.memory == 0, "live: no programs are read while nobody looks");
-    sampler.watchPrograms(true);
+    check(sampler.latest().top.memory == 0, "live: no apps are read while nobody looks");
+    sampler.watchApps(true);
     WaitForSingleObject(ready, 10000);
-    check(sampler.latest().top.memory > 0, "live: the program with the most memory at once");
+    check(sampler.latest().top.memory > 0, "live: the app with the most memory at once");
     for (int i = 0; i < 2; i++)
         WaitForSingleObject(ready, 10000);
     const Readings now = sampler.latest();
     const auto charts = sampler.charts({});
-    sampler.watchPrograms(false);
+    sampler.watchApps(false);
     for (int i = 0; i < 2; i++)
         WaitForSingleObject(ready, 10000);
-    check(now.top.cpu >= 0 && now.top.cpu <= 100 && !now.top.cpuName.empty() && sampler.latest().top.memoryName.empty(), "live: top programs, and none after the tooltip has closed");
+    check(now.top.cpu >= 0 && now.top.cpu <= 100 && !now.top.cpuName.empty() && sampler.latest().top.memoryName.empty(), "live: top apps, and none after the tooltip has closed");
     sampler.stop();
     for (const TooltipRow& row : Format::tooltip(now, {}))
         printf("      %ls %ls %ls\n", row.label.c_str(), row.detail.c_str(), row.value.c_str());
@@ -575,7 +575,7 @@ int main()
     checkLayout();
     checkCharts();
     checkAbout();
-    checkPrograms();
+    checkApps();
     checkLive();
     printf("%d failed\n", failures);
     return failures == 0 ? 0 : 1;
