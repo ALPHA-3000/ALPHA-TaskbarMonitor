@@ -16,10 +16,12 @@ constexpr UINT WM_WIDGET_MENU = WM_APP + 2;
 class Widget
 {
 public:
-    // "source" makes the charts. It is only asked while they are visible.
-    void initialize(HINSTANCE module, HWND owner, std::function<std::vector<Chart>()> source)
+    // "source" makes the charts. It is only asked while they are visible. "watcher" hears whether somebody looks at the
+    // tooltip, or is about to.
+    void initialize(HINSTANCE module, HWND owner, std::function<std::vector<Chart>()> source, std::function<void(bool)> watcher)
     {
         charts = std::move(source);
+        watch = std::move(watcher);
         instance = module;
         controller = owner;
         WNDCLASSW type{};
@@ -38,6 +40,7 @@ public:
         readings = now;
         options = chosen;
         theme = colors;
+        watch(tooltip.visible() || (tracking && mouseInside()));
         if (!attach())
             return;
         place();
@@ -59,6 +62,7 @@ public:
         if (window == nullptr || !IsWindowVisible(window))
             return;
         tooltip.setHint(std::move(hint));
+        watch(true);
         dismissed = false;
         showTooltip();
         tooltip.pin();
@@ -82,6 +86,7 @@ private:
         if (window != nullptr && IsWindow(window))
             return true;
         tooltip.hide();
+        tracking = false; // The window that would have heard the mouse leave is gone.
         taskbar = FindWindowW(L"Shell_TrayWnd", nullptr);
         if (taskbar == nullptr)
             return false;
@@ -89,6 +94,13 @@ private:
             nullptr, instance, this);
         area = {};
         return window != nullptr;
+    }
+
+    bool mouseInside() const
+    {
+        POINT mouse{};
+        RECT here{};
+        return GetCursorPos(&mouse) && GetWindowRect(window, &here) && PtInRect(&here, mouse);
     }
 
     void place()
@@ -147,6 +159,7 @@ private:
             {
                 TRACKMOUSEEVENT track{sizeof(TRACKMOUSEEVENT), TME_HOVER | TME_LEAVE, window, HOVER_MS};
                 tracking = TrackMouseEvent(&track) != FALSE;
+                watch(true);
             }
             return 0;
         case WM_MOUSEHOVER:
@@ -203,6 +216,7 @@ private:
     HWND window = nullptr;
     Tooltip tooltip;
     std::function<std::vector<Chart>()> charts;
+    std::function<void(bool)> watch;
     Readings readings;
     Options options;
     RECT area{};

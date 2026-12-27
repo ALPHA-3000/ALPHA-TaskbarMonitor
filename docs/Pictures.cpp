@@ -283,6 +283,7 @@ int main()
     now.downToday = 2.42 * GB;
     now.up = 6.78 * 1024;
     now.down = 412.0 * 1024;
+    now.top = {L"Microsoft Teams", 9, L"Microsoft Edge", 2.41 * GB};
     // Every picture for people who think in Celsius and for people who think in Fahrenheit.
     const auto both = [&](const Theme& theme, const std::string& name) {
         tooltipPicture(now, {false, true}, theme, name + "-celsius.bmp");

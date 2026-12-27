@@ -19,6 +19,7 @@ For everybody who changes the program, people and AI agents. How to use it is in
 | `src/Tooltip.h`, `src/About.h` | The tooltip and the About window |
 | `src/History.h`, `src/Charts.h` | The last hour of the values, and the charts next to the tooltip, one window for each tile |
 | `src/Sampler.h` | Reads all values, on a thread of its own |
+| `src/Programs.h` | Finds the programs that use the most CPU and memory |
 | `src/Format.h` | The values, their text and the limits for amber and red |
 | `src/Settings.h`, `src/StoreStartup.h` | Settings file and starting with Windows, for the normal and the Store version |
 | `src/Theme.h` | Colors for dark, light and high contrast |
@@ -58,6 +59,7 @@ Only one copy runs at a time, so exit the normal one first. An existing settings
 - **Thermal zones:** many PCs report zones that stand still at 20 or 28 degrees. A zone counts only after its value has moved.
 - **Fixed disks:** cloud drives such as Google Drive also claim to be one. A real disk is a `\Device\HarddiskVolume`.
 - **GPU and clock counters:** a rate needs two readings, and a clock above the base clock needs `PDH_FMT_NOCAP100`.
+- **The list of programs:** Windows needs about 50 ms for it on a PC with 1,000 processes. So it is only read while the tooltip is open, from the moment the mouse arrives, because the share of the CPU needs two readings.
 - **The window in the taskbar:** pixels without any opacity let the mouse through, so every pixel has at least 1 of 255.
 - **Aligning letters:** character widths include uneven empty space. Center on the visible shape, and measure drawn pixels instead of trusting the font's numbers.
 - **The left side:** the weather button of Windows is about 150 pixels wide, much wider than its text.

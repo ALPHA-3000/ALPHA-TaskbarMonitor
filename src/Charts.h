@@ -73,6 +73,19 @@ public:
         return tiles;
     }
 
+    // How many of the charts are wide enough to read next to a tooltip at this place. None on a very small screen.
+    static int howMany(const RECT& tooltip, const RECT& screen, int dpi, int count)
+    {
+        const auto readable = [&](const RECT& tile) { return tile.right - tile.left >= MulDiv(LEAST_WIDTH, dpi, 96); };
+        for (; count > 0; count--)
+        {
+            const std::vector<RECT> tiles = layout(tooltip, screen, dpi, count, false);
+            if (std::all_of(tiles.begin(), tiles.end(), readable))
+                break;
+        }
+        return count;
+    }
+
     void show(const RECT& tooltip, const RECT& screen, int screenDpi, const Theme& theme, std::vector<Chart> content, bool stretched)
     {
         charts = std::move(content);

@@ -77,6 +77,29 @@ public:
         update(std::move(content), std::move(chartContent));
     }
 
+    struct Place
+    {
+        RECT tooltip;
+        int charts; // How many have room.
+    };
+
+    // Where a tooltip of this size stands above the widget: centered, or at the edge of the screen when it is stretched or
+    // when a small screen has no room for all charts otherwise. The last charts are left out when even that is not enough.
+    static Place place(const RECT& target, int top, const RECT& screen, int dpi, SIZE size, int chartCount, bool stretched)
+    {
+        const int margin = MulDiv(Charts::GAP, dpi, 96);
+        const int first = screen.left + margin;
+        const int last = (std::max)(first, static_cast<int>(screen.right - margin - size.cx));
+        const bool onLeft = target.left + target.right < screen.left + screen.right;
+        const auto at = [&](int x) { return RECT{x, top - margin - size.cy, x + size.cx, top - margin}; };
+        const RECT centered = at(std::clamp(static_cast<int>(target.left + target.right - size.cx) / 2, first, last));
+        if (!stretched && Charts::howMany(centered, screen, dpi, chartCount) == chartCount)
+            return {centered, chartCount};
+        const RECT edge = at(onLeft ? first : last);
+        const int room = Charts::howMany(edge, screen, dpi, chartCount);
+        return {room > 0 ? edge : centered, room};
+    }
+
     void update(std::vector<TooltipRow> content, std::vector<Chart> chartContent)
     {
         rows = std::move(content);
@@ -87,7 +110,9 @@ public:
         for (const TooltipRow& row : rows)
         {
             labelWidth = (std::max)(labelWidth, textWidth(dc, row.label));
-            const int width = row.detail.empty() ? textWidth(dc, row.value) : textWidth(dc, row.detail) + textWidth(dc, row.room);
+            const int width = row.detailWidth > 0 ? scaled(row.detailWidth) + textWidth(dc, row.room)
+                : row.detail.empty()              ? textWidth(dc, row.value)
+                                                  : textWidth(dc, row.detail) + textWidth(dc, row.room);
             valueWidth = (std::max)(valueWidth, width); // Only grows, so an open tooltip does not jitter.
         }
         SelectObject(dc, titleFont);
@@ -104,17 +129,11 @@ public:
             + (hint.empty() ? 0 : headerHeight() + (static_cast<int>(hint.size()) - 1) * scaled(ROW_HEIGHT));
         MONITORINFO monitor{sizeof(MONITORINFO)};
         GetMonitorInfoW(MonitorFromRect(&anchor, MONITOR_DEFAULTTONEAREST), &monitor);
-        const int margin = scaled(Charts::GAP);
-        const int first = monitor.rcMonitor.left + margin;
-        const int last = (std::max)(first, static_cast<int>(monitor.rcMonitor.right) - margin - width);
-        const RECT& area = monitor.rcMonitor;
-        const bool toEdges = stretched && !chartContent.empty();
-        const bool onLeft = anchor.left + anchor.right < area.left + area.right;
-        const int x = toEdges ? (onLeft ? first : last) : std::clamp(static_cast<int>(anchor.left + anchor.right - width) / 2, first, last);
-        const int y = anchorTop - margin - height;
-        SetWindowPos(window, HWND_TOPMOST, x, y, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+        const Place found = place(anchor, anchorTop, monitor.rcMonitor, dpi, {width, height}, static_cast<int>(chartContent.size()), stretched);
+        SetWindowPos(window, HWND_TOPMOST, found.tooltip.left, found.tooltip.top, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         InvalidateRect(window, nullptr, FALSE);
-        charts.show({x, y, x + width, y + height}, area, dpi, colors, std::move(chartContent), toEdges);
+        chartContent.resize(found.charts);
+        charts.show(found.tooltip, monitor.rcMonitor, dpi, colors, std::move(chartContent), stretched);
     }
 
 private:
@@ -167,7 +186,15 @@ private:
             SetTextAlign(canvas.dc, TA_RIGHT | TA_TOP);
             SetTextColor(canvas.dc, colors.of(row.level));
             write(right, row.value);
-            write(right - textWidth(canvas.dc, row.room), row.detail);
+            const int detailRight = right - textWidth(canvas.dc, row.room);
+            if (row.detailWidth == 0)
+                write(detailRight, row.detail);
+            else // Cut with three dots when it is too long.
+            {
+                RECT space{detailRight - scaled(row.detailWidth), top, detailRight, top + scaled(ROW_HEIGHT)};
+                SetTextAlign(canvas.dc, TA_LEFT | TA_TOP);
+                DrawTextW(canvas.dc, row.detail.c_str(), -1, &space, DT_RIGHT | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
+            }
             top += scaled(ROW_HEIGHT);
         }
         if (!hint.empty())

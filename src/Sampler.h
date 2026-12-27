@@ -11,6 +11,7 @@
 #include <pdhmsg.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <functional>
 #include <map>
@@ -21,6 +22,7 @@
 
 #include "Format.h"
 #include "History.h"
+#include "Programs.h"
 #include "Settings.h"
 
 // A set of performance counters that are read together.
@@ -160,6 +162,7 @@ public:
     void start(std::function<void()> changed)
     {
         stopped = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+        watched = CreateEventW(nullptr, FALSE, FALSE, nullptr);
         worker = std::thread([this, changed = std::move(changed)] { run(changed); });
     }
 
@@ -170,6 +173,15 @@ public:
         SetEvent(stopped);
         worker.join();
         CloseHandle(stopped);
+        CloseHandle(watched);
+    }
+
+    // The programs are only read while this is on. It starts with a reading at once, because the share of the processor needs
+    // two of them.
+    void watchPrograms(bool on)
+    {
+        if (!watching.exchange(on) && on)
+            SetEvent(watched);
     }
 
     Readings latest()
@@ -202,6 +214,7 @@ private:
         const PDH_HCOUNTER thermal = slow.add(L"\\Thermal Zone Information(*)\\High Precision Temperature");
         const std::wstring wantedZone = Settings::thermalZone();
         NetworkMeter network;
+        ProgramMeter programs;
 
         Readings now;
         now.cores = physicalCores();
@@ -228,6 +241,13 @@ private:
             for (const Drive& drive : now.drives)
                 now.hidden = (std::max)(now.hidden, Format::percentLevel(Format::percentFull(drive)));
             network.read(now);
+            if (watching)
+                programs.read(now.top);
+            else
+            {
+                programs.forget();
+                now.top = {};
+            }
             {
                 const std::lock_guard<std::mutex> guard(lock);
                 readings = now;
@@ -236,8 +256,31 @@ private:
             changed();
             if (++round % SAVE_EVERY == 0)
                 network.save();
-        } while (WaitForSingleObject(stopped, INTERVAL_MS) == WAIT_TIMEOUT);
+        } while (waitForNext([&] {
+            programs.read(now.top);
+            {
+                const std::lock_guard<std::mutex> guard(lock);
+                readings.top = now.top;
+            }
+            changed();
+        }));
         network.save();
+    }
+
+    // Until the next reading. False when the program ends.
+    template <typename Look>
+    bool waitForNext(const Look& look)
+    {
+        const HANDLE events[] = {stopped, watched};
+        const ULONGLONG next = GetTickCount64() + INTERVAL_MS;
+        for (;;)
+        {
+            const ULONGLONG tick = GetTickCount64();
+            const DWORD reason = WaitForMultipleObjects(2, events, FALSE, tick < next ? static_cast<DWORD>(next - tick) : 0);
+            if (reason != WAIT_OBJECT_0 + 1)
+                return reason == WAIT_TIMEOUT;
+            look();
+        }
     }
 
     static int toPercent(double value) { return static_cast<int>(std::lround(std::clamp(value, 0.0, 100.0))); }
@@ -379,6 +422,8 @@ private:
     Readings readings;
     History history;
     HANDLE stopped = nullptr;
+    HANDLE watched = nullptr;
+    std::atomic<bool> watching = false;
     Format::Sustained gpuLevel;
     Format::Sustained diskLevel;
     ULONGLONG lastFree = 0;

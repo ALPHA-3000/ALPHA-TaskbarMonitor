@@ -42,10 +42,10 @@ static void checkFormat()
     check(Format::clock(16, 3) == L"16x 3.0GHz" && Format::clock(16, 0).empty() && Format::clock(0, 3) == L"3.0GHz", "clock");
     check(Format::share(610 * GB, 924 * GB) == L"610 / 924 GB" && Format::share(1260 * GB, 3725 * GB) == L"1.23 / 3.64 TB", "used and total in one unit");
     Readings now;
-    check(Format::tooltip(now, {}).size() == 7, "no temperature row without a sensor");
+    check(Format::tooltip(now, {}).size() == 9, "no temperature row without a sensor");
     now.celsius = 88;
     const auto rows = Format::tooltip(now, {});
-    check(rows.size() == 8 && rows[3].value == L"88\u00B0C" && rows[0].value == L"--", "temperature row, unknown value");
+    check(rows.size() == 10 && rows[3].value == L"88\u00B0C" && rows[0].value == L"--", "temperature row, unknown value");
     now.up = 25.8 * KB;
     now.upToday = 1.25 * GB;
     now.downToday = 3.5 * GB;
@@ -53,7 +53,13 @@ static void checkFormat()
     check(traffic[5].value == L"4.75 GB" && traffic[6].detail == L"1.25 GB" && traffic[6].value == L"25.8 KB/s" && traffic[7].detail == L"3.50 GB", "traffic of the day, in total and next to each speed");
     now.drives = {{L'C', 610 * GB, 924 * GB}, {L'D', 95 * GB, 100 * GB}};
     const auto withDrives = Format::tooltip(now, {});
-    check(withDrives.size() == 10 && withDrives[5].label == L"Disk C:" && withDrives[5].value == L"66%" && withDrives[6].level == Level::Critical, "one row per drive");
+    check(withDrives.size() == 12 && withDrives[5].label == L"Disk C:" && withDrives[5].value == L"66%" && withDrives[6].level == Level::Critical, "one row per drive");
+    check(withDrives[10].value == L"--" && withDrives[11].value == L"--" && withDrives[11].detail.empty(), "top programs: nothing before the first reading");
+    now.top = {L"Microsoft Teams", 9, L"Microsoft Edge", 2.4 * GB};
+    const auto withPrograms = Format::tooltip(now, {});
+    check(withPrograms[10].label == L"Top CPU:" && withPrograms[10].detail == L"Microsoft Teams" && withPrograms[10].value == L"9%" && withPrograms[11].detail == L"Microsoft Edge"
+        && withPrograms[11].value == L"2.40 GB", "top programs: name and value");
+    check(Format::tooltip(now, {false, true, 60, false, false}).size() == 10, "top programs: switched off");
 }
 
 static void checkLevels()
@@ -229,13 +235,16 @@ static void checkTooltip()
     now.downToday = 2.38 * 1024 * 1024 * 1024;
     now.up = 6.78 * 1024;
     now.down = 10.3 * 1024;
-    Canvas sheet(480, 200);
+    now.top = {L"Visual Studio Code", 12, L"Host Process With a Very Long Name", 7.6 * 1024 * 1024 * 1024};
+    Canvas sheet(1240, 260);
     Tooltip tooltip;
     tooltip.create(GetModuleHandleW(nullptr), nullptr);
     int left = 0;
-    for (const bool light : {false, true})
+    int widths[4]{};
+    int shown = 0;
+    for (const auto& [light, programs] : {std::pair{false, true}, std::pair{true, true}, std::pair{false, false}, std::pair{true, false}})
     {
-        tooltip.show({900, 900, 960, 932}, 900, 96, light ? Themes::LIGHT : Themes::DARK, Format::tooltip(now, {}));
+        tooltip.show({900, 900, 960, 932}, 900, 96, light ? Themes::LIGHT : Themes::DARK, Format::tooltip(now, {false, true, 60, false, programs}));
         UpdateWindow(tooltip.handle());
         DwmFlush();
         RECT area{};
@@ -244,7 +253,14 @@ static void checkTooltip()
         PrintWindow(tooltip.handle(), canvas.dc, 2 /* PW_RENDERFULLCONTENT */);
         BitBlt(sheet.dc, left, 0, area.right, area.bottom, canvas.dc, 0, 0, SRCCOPY);
         left += area.right + 10;
+        widths[shown++] = area.right;
     }
+    now.top = {L"System", 100, L"Any", 99.9 * 1024 * 1024 * 1024};
+    tooltip.show({900, 900, 960, 932}, 900, 96, Themes::DARK, Format::tooltip(now, {}));
+    RECT other{};
+    GetClientRect(tooltip.handle(), &other);
+    printf("      %d pixels wide, %d without the programs\n", widths[0], widths[2]);
+    check(other.right == widths[0], "tooltip as wide with a short name as with a long one");
     tooltip.hide();
     GdiFlush();
     check(left > 200, "tooltip drawn, dark and light");
@@ -292,14 +308,15 @@ static void checkLayout()
              Screen{2560, 144}, Screen{3840, 144}, Screen{3840, 192}, Screen{3840, 288}})
         for (const bool left : {true, false})
             for (const bool stretched : {false, true})
-                for (const int count : {5, 6})
+                for (const auto& [count, tooltipWidth] : {std::pair{5, 216}, std::pair{6, 216}, std::pair{5, 286}, std::pair{6, 286}}) // Without and with the top programs.
                 {
                     const auto scaled = [&](int pixels) { return MulDiv(pixels, shown.dpi, 96); };
                     const int gap = scaled(Charts::GAP);
                     const RECT screen{-shown.width, 0, 0, 1080}; // Not the first monitor.
-                    const int width = scaled(216);
-                    const int start = left ? screen.left + (stretched ? gap : scaled(102)) : screen.right - width - (stretched ? gap : scaled(150));
-                    const RECT tooltip{start, 1000 - scaled(196), start + width, 1000};
+                    const int width = scaled(tooltipWidth);
+                    const int middle = left ? screen.left + scaled(210) : screen.right - scaled(258); // Of the widget.
+                    const auto [tooltip, room] = Tooltip::place({middle - scaled(30), 1000 + gap, middle + scaled(30), 1000 + gap + scaled(48)}, 1000 + gap, screen, shown.dpi, {width, scaled(tooltipWidth - 20)}, count, stretched);
+                    good = good && room == count;
                     const std::vector<RECT> tiles = Charts::layout(tooltip, screen, shown.dpi, count, stretched);
                     good = good && static_cast<int>(tiles.size()) == count;
                     std::vector<RECT> all = tiles;
@@ -320,7 +337,26 @@ static void checkLayout()
                     twoRows += tiles.back().top != tiles[0].top;
                 }
     check(good, "layout: tiles on screens of all sizes, inside, readable and with equal gaps");
-    check(twoRows > 0 && twoRows < 48, "layout: one row, or two on small screens");
+    check(twoRows > 0 && twoRows < 96, "layout: one row, or two on small screens");
+
+    const auto room = [](int width, bool stretched) {
+        const RECT screen{0, 0, width, 600};
+        const auto [tooltip, charts] = Tooltip::place({162, 552, 222, 600}, 552, screen, 96, {286, 270}, 6, stretched);
+        bool inside = tooltip.left >= Charts::GAP && (width < 302 || tooltip.right <= width - Charts::GAP);
+        for (const RECT& tile : Charts::layout(tooltip, screen, 96, charts, stretched))
+            inside = inside && tile.left >= tooltip.right + Charts::GAP && tile.right <= width - Charts::GAP && tile.right - tile.left >= Charts::LEAST_WIDTH;
+        return inside ? charts : -1;
+    };
+    bool always = true;
+    int before = 0;
+    for (int width = 320; width <= 1920; width++)
+        for (const bool stretched : {false, true})
+        {
+            const int charts = room(width, stretched);
+            always = always && charts >= before; // More room never means fewer charts.
+            before = charts;
+        }
+    check(always && room(400, false) == 0 && room(500, false) == 2 && room(700, true) == 4 && room(800, false) == 6, "layout: fewer charts on a very small screen, or none");
 }
 
 static void checkCharts()
@@ -452,6 +488,49 @@ static void checkAbout()
     save(sheet, "about.bmp");
 }
 
+// The list of processes against functions that Microsoft documents, for a program that is known: this one.
+static void checkPrograms()
+{
+    ProgramMeter meter;
+    TopPrograms top;
+    meter.read(top);
+    check(top.cpu == NO_VALUE && top.memory > 0 && !top.memoryName.empty(), "programs: the memory at once, the processor after the second reading");
+    meter.forget();
+    meter.read(top);
+    meter.read(top);
+    check(top.cpu == NO_VALUE, "programs: no value after a moment that is too short");
+    const unsigned processors = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+    std::atomic<bool> run = true;
+    std::vector<std::thread> busy;
+    for (unsigned i = 0; i < (std::max)(1u, processors / 4); i++) // A quarter of the processor: usually the first then.
+        busy.emplace_back([&] { while (run) YieldProcessor(); });
+    FILETIME ignored, kernel, user;
+    const auto used = [&] {
+        GetProcessTimes(GetCurrentProcess(), &ignored, &ignored, &kernel, &user);
+        return ((static_cast<ULONGLONG>(kernel.dwHighDateTime) << 32) + kernel.dwLowDateTime + (static_cast<ULONGLONG>(user.dwHighDateTime) << 32) + user.dwLowDateTime) / 1e7;
+    };
+    meter.forget();
+    meter.read(top);
+    const double before = used();
+    const ULONGLONG start = GetTickCount64();
+    Sleep(1000);
+    meter.read(top);
+    const double expected = 100 * (used() - before) / ((GetTickCount64() - start) / 1000.0) / processors;
+    run = false;
+    for (std::thread& thread : busy)
+        thread.join();
+    printf("      %ls %d%% (expected %.1f%%), %ls %ls\n", top.cpuName.c_str(), top.cpu, expected, top.memoryName.c_str(), Format::bytes(top.memory).c_str());
+    check(top.cpuName == PRODUCT_NAME ? std::abs(top.cpu - expected) < 3 : top.cpu > expected - 3, "programs: the share of the processor"); // Another one may need even more.
+
+    LARGE_INTEGER first, last, second;
+    QueryPerformanceFrequency(&second);
+    QueryPerformanceCounter(&first);
+    for (int i = 0; i < 20; i++)
+        meter.read(top);
+    QueryPerformanceCounter(&last);
+    printf("      %.1f ms for one reading\n", 1000.0 * (last.QuadPart - first.QuadPart) / second.QuadPart / 20);
+}
+
 static void checkLive()
 {
     Sampler sampler;
@@ -459,8 +538,18 @@ static void checkLive()
     sampler.start([&] { SetEvent(ready); });
     for (int i = 0; i < 4; i++)
         WaitForSingleObject(ready, 10000);
+    check(sampler.latest().top.memory == 0, "live: no programs are read while nobody looks");
+    sampler.watchPrograms(true);
+    WaitForSingleObject(ready, 10000);
+    check(sampler.latest().top.memory > 0, "live: the program with the most memory at once");
+    for (int i = 0; i < 2; i++)
+        WaitForSingleObject(ready, 10000);
     const Readings now = sampler.latest();
     const auto charts = sampler.charts({});
+    sampler.watchPrograms(false);
+    for (int i = 0; i < 2; i++)
+        WaitForSingleObject(ready, 10000);
+    check(now.top.cpu >= 0 && now.top.cpu <= 100 && !now.top.cpuName.empty() && sampler.latest().top.memoryName.empty(), "live: top programs, and none after the tooltip has closed");
     sampler.stop();
     for (const TooltipRow& row : Format::tooltip(now, {}))
         printf("      %ls %ls %ls\n", row.label.c_str(), row.detail.c_str(), row.value.c_str());
@@ -486,6 +575,7 @@ int main()
     checkLayout();
     checkCharts();
     checkAbout();
+    checkPrograms();
     checkLive();
     printf("%d failed\n", failures);
     return failures == 0 ? 0 : 1;
