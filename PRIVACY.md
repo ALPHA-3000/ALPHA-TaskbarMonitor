@@ -1,6 +1,6 @@
 # Privacy Policy of ALPHA TaskbarMonitor
 
-Last changed: December 27, 2026
+Last changed: December 29, 2026
 
 **ALPHA TaskbarMonitor collects no personal data and sends nothing anywhere.** It works entirely on your PC.
 

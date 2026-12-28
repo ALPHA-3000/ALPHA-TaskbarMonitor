@@ -543,6 +543,14 @@ static void checkWave()
     const std::vector<RECT> right{{708, 0, 800, 96}, {808, 0, 900, 96}, {908, 0, 1000, 96}, {708, 104, 800, 200}, {808, 104, 900, 200}};
     const std::vector<RECT> left{{100, 0, 292, 200}, {300, 0, 492, 200}};
     check(Charts::order(middle, right) == std::vector<int>{1, 2, 3, 1, 2} && Charts::order(middle, left) == std::vector<int>{2, 1}, "wave: from the tooltip outward, column by column");
+    bool sameTime = Charts::reached(5000, 0, true) == 0;
+    for (int last = 1; last <= 6; last++)
+        for (const bool opening : {true, false})
+        {
+            const int whole = opening ? Charts::OPEN_MS : Charts::CLOSE_MS;
+            sameTime = sameTime && Charts::reached(0, last, opening) == 0 && Charts::reached(whole - 1, last, opening) == last - 1 && Charts::reached(whole, last, opening) == last && Charts::reached(5000, last, opening) == last;
+        }
+    check(sameTime, "wave: as long for one chart as for six");
 
     History history;
     const Readings now = busyMinute(history);

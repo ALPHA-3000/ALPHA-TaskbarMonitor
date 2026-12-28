@@ -23,6 +23,9 @@ public:
     static constexpr int PADDING_X = 11;
     static constexpr int KEY_WIDTH = 8;
     static constexpr int KEY_GAP = 5;
+    // The wave, see advance(). With the time until the mouse is noticed and the tooltip is there, both take about 0.2 seconds.
+    static constexpr int OPEN_MS = 132;
+    static constexpr int CLOSE_MS = 180;
 
     void create(HINSTANCE module, HWND closeTarget)
     {
@@ -33,6 +36,8 @@ public:
         type.hInstance = instance;
         type.lpszClassName = CLASS;
         RegisterClassW(&type);
+        for (int i = 0; i < USUAL_COUNT; i++) // Now, so that the first opening is as fast as the later ones.
+            windows.push_back(createTile());
     }
 
     // Closes the charts the way they opened: at once, or one after the other.
@@ -45,7 +50,15 @@ public:
         advance();
     }
 
-    const std::vector<HWND>& handles() const { return windows; }
+    // The windows of the charts that are in use.
+    std::vector<HWND> handles() const { return {windows.begin(), windows.begin() + steps.size()}; }
+
+    // How many steps of the wave are done after this time. It takes as long for a few charts as for many.
+    static int reached(ULONGLONG elapsed, int last, bool opening)
+    {
+        const ULONGLONG whole = opening ? OPEN_MS : CLOSE_MS;
+        return static_cast<int>((std::min)(elapsed, whole) * last / whole);
+    }
 
     // One row beside the tooltip, on the side with more room and as high as the tooltip. The tiles are squares, or
     // narrower when the screen needs it. On a small screen they are half as high, in two rows. Stretched, they fill the
@@ -119,6 +132,7 @@ public:
             windows.push_back(createTile());
         const std::vector<RECT> tiles = layout(tooltip, screen, dpi, count, stretched);
         steps = order(tooltip, tiles);
+        const bool opening = !open;
         HDWP moves = BeginDeferWindowPos(static_cast<int>(windows.size()));
         for (int i = 0; i < static_cast<int>(windows.size()); i++)
         {
@@ -128,13 +142,14 @@ public:
                 moves = DeferWindowPos(moves, window, nullptr, 0, 0, 0, 0, SWP_HIDEWINDOW | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
                 continue;
             }
-            DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &colors.border, sizeof(colors.border));
+            if (opening)
+                DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &colors.border, sizeof(colors.border));
             const RECT& tile = tiles[i];
             moves = DeferWindowPos(moves, window, HWND_TOPMOST, tile.left, tile.top, tile.right - tile.left, tile.bottom - tile.top, SWP_NOACTIVATE);
             InvalidateRect(window, nullptr, FALSE);
         }
         EndDeferWindowPos(moves);
-        if (!open)
+        if (opening)
         {
             open = true;
             animated = animate;
@@ -144,9 +159,7 @@ public:
     }
 
 private:
-    // On average: the timer of Windows ticks about every 15.6 milliseconds.
-    static constexpr int OPEN_STEP_MS = 22;
-    static constexpr int CLOSE_STEP_MS = 30;
+    static constexpr int USUAL_COUNT = 6;
     static constexpr UINT_PTR WAVE_TIMER = 1;
 
     static constexpr wchar_t CLASS[] = L"AlphaTaskbarMonitorChart";
@@ -170,7 +183,8 @@ private:
     // there simply stay.
     void advance()
     {
-        const int step = animated ? static_cast<int>((GetTickCount64() - waveStart) / (open ? OPEN_STEP_MS : CLOSE_STEP_MS)) : static_cast<int>(steps.size());
+        const int last = steps.empty() ? 0 : *std::max_element(steps.begin(), steps.end());
+        const int step = animated ? reached(GetTickCount64() - waveStart, last, open) : last;
         bool finished = true;
         std::vector<HWND> changed;
         for (size_t i = 0; i < steps.size(); i++)

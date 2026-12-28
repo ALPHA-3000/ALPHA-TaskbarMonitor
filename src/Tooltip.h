@@ -54,7 +54,7 @@ public:
     // Muted lines below the values, until the tooltip closes.
     void setHint(std::vector<std::wstring> lines) { hint = std::move(lines); }
     HWND handle() const { return window; }
-    const std::vector<HWND>& chartHandles() const { return charts.handles(); }
+    std::vector<HWND> chartHandles() const { return charts.handles(); }
 
     // Centered above an area of the screen. "top" is the upper edge of the taskbar. Stretched, it stands at the edge of the
     // screen and the charts fill the rest.
@@ -133,6 +133,7 @@ public:
         const Place found = place(anchor, anchorTop, monitor.rcMonitor, dpi, {width, height}, static_cast<int>(chartContent.size()), stretched);
         SetWindowPos(window, HWND_TOPMOST, found.tooltip.left, found.tooltip.top, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         InvalidateRect(window, nullptr, FALSE);
+        UpdateWindow(window); // Before the charts: the tooltip is what the mouse asked for.
         chartContent.resize(found.charts);
         charts.show(found.tooltip, monitor.rcMonitor, dpi, colors, std::move(chartContent), stretched, animated);
     }

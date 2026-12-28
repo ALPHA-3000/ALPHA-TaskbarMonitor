@@ -19,7 +19,7 @@ Free, for Windows 11. New here? See [how to start it](#download).
 - **Colors when it matters:** a line turns amber above 80% and red above 90%. The temperature turns red from 100 °C.
 - **Nothing important stays hidden:** an amber or red line above the numbers means that something in the tooltip is high, such as an almost full disk.
 - **Looks like Windows:** it follows the dark, light and high contrast modes of your taskbar.
-- **Light:** one program of about 350 KB. No driver, no administrator rights, and it never goes online by itself.
+- **Light:** one program of less than 400 KB. No driver, no administrator rights, and it never goes online by itself.
 
 ## Charts
 
