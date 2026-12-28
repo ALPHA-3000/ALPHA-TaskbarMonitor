@@ -149,6 +149,14 @@ inline bool lightTaskbar()
     return systemSwitch(L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"SystemUsesLightTheme", 0) != 0;
 }
 
+// "Animation effects" in the accessibility settings of Windows.
+inline bool animations()
+{
+    BOOL on = TRUE;
+    SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &on, 0);
+    return on != FALSE;
+}
+
 constexpr wchar_t TASKBAR_KEY[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced";
 inline bool taskbarIconsCentered() { return systemSwitch(TASKBAR_KEY, L"TaskbarAl", 1) != 0; }
 inline bool weatherShown() { return systemSwitch(TASKBAR_KEY, L"TaskbarDa", 1) != 0; }

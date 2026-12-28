@@ -423,6 +423,14 @@ static void checkLayout()
     check(always && room(400, false) == 0 && room(500, false) == 2 && room(700, true) == 4 && room(800, false) == 6, "layout: fewer charts on a very small screen, or none");
 }
 
+// The time that this thread has worked. Other programs on a busy PC do not count.
+static ULONGLONG workMs()
+{
+    FILETIME ignored, kernel, user;
+    GetThreadTimes(GetCurrentThread(), &ignored, &ignored, &kernel, &user);
+    return ((static_cast<ULONGLONG>(kernel.dwHighDateTime) << 32) + kernel.dwLowDateTime + (static_cast<ULONGLONG>(user.dwHighDateTime) << 32) + user.dwLowDateTime) / 10000;
+}
+
 static void checkCharts()
 {
     History history;
@@ -491,13 +499,13 @@ static void checkCharts()
     {
         Tooltip tooltip;
         tooltip.create(GetModuleHandleW(nullptr), nullptr);
+        const ULONGLONG before = workMs();
         tooltip.show({shown.anchor, 1000, shown.anchor + 60, 1032}, 1000, shown.dpi, shown.theme, Format::tooltip(now, {}), shown.dpi == 144 ? severalDisks : shown.anchor == 181 ? hourCharts : charts, shown.stretched);
         std::vector<HWND> windows = tooltip.chartHandles();
         windows.push_back(tooltip.handle());
-        const ULONGLONG before = GetTickCount64();
         for (const HWND window : windows)
             UpdateWindow(window);
-        slowest = (std::max)(slowest, GetTickCount64() - before);
+        slowest = (std::max)(slowest, workMs() - before);
         DwmFlush();
         DwmFlush();
         RECT all{};
@@ -526,6 +534,98 @@ static void checkCharts()
     sprintf_s(what, "charts: drawn in %llu ms at most", slowest);
     check(slowest < 250, what); // Once a second, and only while they are open.
     save(sheet, "charts.bmp");
+}
+
+// The charts open and close one after the other, beginning next to the tooltip, on both sides of the screen.
+static void checkWave()
+{
+    const RECT middle{500, 0, 700, 200};
+    const std::vector<RECT> right{{708, 0, 800, 96}, {808, 0, 900, 96}, {908, 0, 1000, 96}, {708, 104, 800, 200}, {808, 104, 900, 200}};
+    const std::vector<RECT> left{{100, 0, 292, 200}, {300, 0, 492, 200}};
+    check(Charts::order(middle, right) == std::vector<int>{1, 2, 3, 1, 2} && Charts::order(middle, left) == std::vector<int>{2, 1}, "wave: from the tooltip outward, column by column");
+
+    History history;
+    const Readings now = busyMinute(history);
+    const auto charts = history.charts(now, {});
+    bool inOrder = true;
+    bool complete = true;
+    for (const int anchor : {180, 1700})
+    {
+        Tooltip tooltip;
+        tooltip.create(GetModuleHandleW(nullptr), nullptr);
+        const auto open = [&](bool animated) { tooltip.show({anchor, 1000, anchor + 60, 1032}, 1000, 96, Themes::DARK, Format::tooltip(now, {}), charts, false, animated); };
+        const auto seen = [&] { // One character for each chart, the nearest first.
+            RECT main{};
+            GetWindowRect(tooltip.handle(), &main);
+            std::vector<std::pair<int, char>> tiles;
+            for (const HWND window : tooltip.chartHandles())
+            {
+                RECT area{};
+                GetWindowRect(window, &area);
+                tiles.push_back({std::abs(area.left - main.left), IsWindowVisible(window) ? '1' : '0'});
+            }
+            std::stable_sort(tiles.begin(), tiles.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+            std::string text;
+            for (const auto& tile : tiles)
+                text += tile.second;
+            return text;
+        };
+        const auto watch = [&](const char* wrong) { // Until the wave is over.
+            std::string states;
+            for (const ULONGLONG end = GetTickCount64() + 500; GetTickCount64() < end; Sleep(2))
+            {
+                MSG message{};
+                while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE))
+                    DispatchMessageW(&message);
+                const std::string state = seen();
+                inOrder = inOrder && state.find(wrong) == std::string::npos;
+                if (!states.ends_with(state))
+                    states += " " + state;
+            }
+            printf("      %s\n", states.c_str());
+        };
+        const auto all = [&](char wanted) { return seen().find(wanted == '1' ? '0' : '1') == std::string::npos; };
+        open(true);
+        complete = complete && all('0') && tooltip.visible();
+        watch("01");
+        complete = complete && all('1');
+        tooltip.hide();
+        complete = complete && all('1') && !tooltip.visible();
+        watch("10");
+        complete = complete && all('0');
+        open(true);
+        watch("01");
+        tooltip.hide();
+        open(true); // The mouse comes back at once.
+        complete = complete && all('1');
+        watch("0");
+        tooltip.hide();
+        watch("10");
+        open(false);
+        complete = complete && all('1');
+        tooltip.hide();
+        complete = complete && all('0');
+    }
+    // What the program holds after many times is the same as after a few.
+    Tooltip often;
+    often.create(GetModuleHandleW(nullptr), nullptr);
+    DWORD held[2][3]{};
+    for (int round = 0; round < 45; round++)
+    {
+        often.show({180, 1000, 240, 1032}, 1000, 96, Themes::DARK, Format::tooltip(now, {}), charts);
+        often.hide();
+        if (round == 14 || round == 44)
+        {
+            DWORD* counts = held[round == 44];
+            GetProcessHandleCount(GetCurrentProcess(), &counts[0]);
+            counts[1] = GetGuiResources(GetCurrentProcess(), GR_GDIOBJECTS);
+            counts[2] = GetGuiResources(GetCurrentProcess(), GR_USEROBJECTS);
+        }
+    }
+    printf("      handles %lu, then %lu, GDI %lu, then %lu, USER %lu, then %lu\n", held[0][0], held[1][0], held[0][1], held[1][1], held[0][2], held[1][2]);
+    check(held[1][0] <= held[0][0] + 5 && held[1][1] <= held[0][1] && held[1][2] <= held[0][2], "tooltip and charts: nothing is left behind after closing");
+    check(inOrder, "wave: one chart after the other");
+    check(complete, "wave: complete, also when the mouse comes back, and all at once without animations");
 }
 
 static void checkAbout()
@@ -640,6 +740,7 @@ int main()
     checkTooltip();
     checkLayout();
     checkCharts();
+    checkWave();
     checkAbout();
     checkApps();
     checkLive();

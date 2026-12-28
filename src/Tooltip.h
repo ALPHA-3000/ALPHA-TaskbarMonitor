@@ -58,11 +58,12 @@ public:
 
     // Centered above an area of the screen. "top" is the upper edge of the taskbar. Stretched, it stands at the edge of the
     // screen and the charts fill the rest.
-    void show(const RECT& target, int top, int screenDpi, const Theme& theme, std::vector<TooltipRow> content, std::vector<Chart> chartContent = {}, bool stretch = false)
+    void show(const RECT& target, int top, int screenDpi, const Theme& theme, std::vector<TooltipRow> content, std::vector<Chart> chartContent = {}, bool stretch = false, bool animate = false)
     {
         anchor = target;
         anchorTop = top;
         stretched = stretch;
+        animated = animate;
         colors = theme;
         if (screenDpi != dpi)
         {
@@ -133,7 +134,7 @@ public:
         SetWindowPos(window, HWND_TOPMOST, found.tooltip.left, found.tooltip.top, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
         InvalidateRect(window, nullptr, FALSE);
         chartContent.resize(found.charts);
-        charts.show(found.tooltip, monitor.rcMonitor, dpi, colors, std::move(chartContent), stretched);
+        charts.show(found.tooltip, monitor.rcMonitor, dpi, colors, std::move(chartContent), stretched, animated);
     }
 
 private:
@@ -253,6 +254,7 @@ private:
     RECT anchor{};
     int anchorTop = 0;
     bool stretched = false;
+    bool animated = false;
     int dpi = 0;
     int valueWidth = 0; // With the detail.
     Theme colors = Themes::DARK;

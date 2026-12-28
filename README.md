@@ -101,6 +101,7 @@ Everything is read from Windows itself, once a second.
 ## Good to Know
 
 - **No temperature?** Not every PC reports one to Windows without a special driver. Some report a value that never changes. The program leaves the row out in both cases instead of showing a wrong number.
+- **No animations?** The charts open and close one after the other. If you switch off *Animation effects* in the accessibility settings of Windows, they appear all at once.
 - **Several monitors:** the numbers appear on the main taskbar only.
 - **Taskbar icons on the left:** then only the right side has room for the numbers.
 - **Windows in another language:** works the same, and the names of apps appear in any script. The texts of the program itself are in English. Arabic and Hebrew Windows mirror the taskbar, so there the numbers appear on the right side.

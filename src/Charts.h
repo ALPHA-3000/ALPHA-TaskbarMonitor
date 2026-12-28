@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -34,10 +35,14 @@ public:
         RegisterClassW(&type);
     }
 
+    // Closes the charts the way they opened: at once, or one after the other.
     void hide()
     {
-        for (const HWND window : windows)
-            ShowWindow(window, SW_HIDE);
+        if (!open)
+            return;
+        open = false;
+        startWave();
+        advance();
     }
 
     const std::vector<HWND>& handles() const { return windows; }
@@ -86,7 +91,18 @@ public:
         return count;
     }
 
-    void show(const RECT& tooltip, const RECT& screen, int screenDpi, const Theme& theme, std::vector<Chart> content, bool stretched)
+    // When each tile opens and closes: 1 for the one next to the tooltip, then one column after the other.
+    static std::vector<int> order(const RECT& tooltip, const std::vector<RECT>& tiles)
+    {
+        const auto distance = [&](const RECT& tile) { return std::abs(tile.left - tooltip.left); };
+        std::vector<int> result;
+        for (const RECT& tile : tiles)
+            result.push_back(1 + static_cast<int>(std::count_if(tiles.begin(), tiles.end(), [&](const RECT& other) { return other.top == tiles[0].top && distance(other) < distance(tile); })));
+        return result;
+    }
+
+    // Opens the charts, or updates the open ones. Animated, they open and later close one after the other.
+    void show(const RECT& tooltip, const RECT& screen, int screenDpi, const Theme& theme, std::vector<Chart> content, bool stretched, bool animate)
     {
         charts = std::move(content);
         colors = theme;
@@ -102,6 +118,7 @@ public:
         while (static_cast<int>(windows.size()) < count)
             windows.push_back(createTile());
         const std::vector<RECT> tiles = layout(tooltip, screen, dpi, count, stretched);
+        steps = order(tooltip, tiles);
         HDWP moves = BeginDeferWindowPos(static_cast<int>(windows.size()));
         for (int i = 0; i < static_cast<int>(windows.size()); i++)
         {
@@ -113,13 +130,25 @@ public:
             }
             DwmSetWindowAttribute(window, 34 /* DWMWA_BORDER_COLOR */, &colors.border, sizeof(colors.border));
             const RECT& tile = tiles[i];
-            moves = DeferWindowPos(moves, window, HWND_TOPMOST, tile.left, tile.top, tile.right - tile.left, tile.bottom - tile.top, SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            moves = DeferWindowPos(moves, window, HWND_TOPMOST, tile.left, tile.top, tile.right - tile.left, tile.bottom - tile.top, SWP_NOACTIVATE);
             InvalidateRect(window, nullptr, FALSE);
         }
         EndDeferWindowPos(moves);
+        if (!open)
+        {
+            open = true;
+            animated = animate;
+            startWave();
+        }
+        advance();
     }
 
 private:
+    // Closing is a little faster than opening. Both fit the timer of Windows, which ticks about every 15.6 milliseconds.
+    static constexpr int OPEN_STEP_MS = 45;
+    static constexpr int CLOSE_STEP_MS = 30;
+    static constexpr UINT_PTR WAVE_TIMER = 1;
+
     static constexpr wchar_t CLASS[] = L"AlphaTaskbarMonitorChart";
     static constexpr int ROW_HEIGHT = 17;
     static constexpr int PADDING_Y = 8;
@@ -129,6 +158,40 @@ private:
     static constexpr double FILL = 0.22; // Opacity of the area below the line.
 
     int scaled(int pixels) const { return MulDiv(pixels, dpi, 96); }
+
+    void startWave()
+    {
+        waveStart = GetTickCount64();
+        if (animated && !windows.empty())
+            SetTimer(windows[0], WAVE_TIMER, USER_TIMER_MINIMUM, nullptr);
+    }
+
+    // Opens or closes the tiles that the wave has reached. When the mouse comes back while they close, those that are still
+    // there simply stay.
+    void advance()
+    {
+        const int step = animated ? static_cast<int>((GetTickCount64() - waveStart) / (open ? OPEN_STEP_MS : CLOSE_STEP_MS)) : static_cast<int>(steps.size());
+        bool finished = true;
+        std::vector<HWND> changed;
+        for (size_t i = 0; i < steps.size(); i++)
+        {
+            if (steps[i] > step)
+                finished = false;
+            else if ((IsWindowVisible(windows[i]) != FALSE) != open)
+                changed.push_back(windows[i]);
+        }
+        if (!changed.empty())
+        {
+            HDWP moves = BeginDeferWindowPos(static_cast<int>(changed.size()));
+            for (const HWND window : changed)
+                moves = DeferWindowPos(moves, window, nullptr, 0, 0, 0, 0, (open ? SWP_SHOWWINDOW : SWP_HIDEWINDOW) | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            EndDeferWindowPos(moves);
+            for (const HWND window : changed)
+                UpdateWindow(window); // Paints now, so that no empty tile is seen.
+        }
+        if (finished && !windows.empty())
+            KillTimer(windows[0], WAVE_TIMER);
+    }
 
     HWND createTile()
     {
@@ -290,7 +353,7 @@ private:
     {
         if (message == WM_NCCREATE)
             SetWindowLongPtrW(window, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(reinterpret_cast<CREATESTRUCTW*>(lParam)->lpCreateParams));
-        const auto* self = reinterpret_cast<const Charts*>(GetWindowLongPtrW(window, GWLP_USERDATA));
+        auto* self = reinterpret_cast<Charts*>(GetWindowLongPtrW(window, GWLP_USERDATA));
         switch (message)
         {
         case WM_PAINT:
@@ -301,6 +364,9 @@ private:
             self->paint(window, self->charts[index]);
             return 0;
         }
+        case WM_TIMER:
+            self->advance();
+            return 0;
         case WM_ERASEBKGND:
             return 1;
         case WM_MOUSEACTIVATE: // A click on a chart does not close the tooltip.
@@ -315,6 +381,10 @@ private:
     HINSTANCE instance = nullptr;
     HWND controller = nullptr;
     std::vector<HWND> windows;
+    std::vector<int> steps; // Of the wave, for each chart.
+    bool open = false;
+    bool animated = false;
+    ULONGLONG waveStart = 0;
     std::vector<Chart> charts;
     Theme colors = Themes::DARK;
     HFONT font = nullptr;

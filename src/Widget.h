@@ -168,7 +168,7 @@ private:
         RECT bar{};
         GetWindowRect(window, &target);
         GetWindowRect(taskbar, &bar);
-        tooltip.show(target, bar.top, dpi, theme, Format::tooltip(readings, options), charts(), options.stretch);
+        tooltip.show(target, bar.top, dpi, theme, Format::tooltip(readings, options), charts(), options.stretch, Settings::animations());
     }
 
     LRESULT handle(UINT message, WPARAM wParam, LPARAM lParam)
