@@ -144,8 +144,8 @@ public:
     }
 
 private:
-    // Closing is a little faster than opening. Both fit the timer of Windows, which ticks about every 15.6 milliseconds.
-    static constexpr int OPEN_STEP_MS = 45;
+    // On average: the timer of Windows ticks about every 15.6 milliseconds.
+    static constexpr int OPEN_STEP_MS = 22;
     static constexpr int CLOSE_STEP_MS = 30;
     static constexpr UINT_PTR WAVE_TIMER = 1;
 
