@@ -24,6 +24,7 @@ For everybody who changes the program, people and AI agents. How to use it is in
 | `src/Settings.h`, `src/StoreStartup.h` | Settings file and starting with Windows, for the normal and the Store version |
 | `src/Theme.h` | Colors for dark, light and high contrast |
 | `test/Test.cpp` | Tests, run by `build.cmd`. They also write pictures to `build\*.bmp` to look at. |
+| `test/live.ps1` | Opens and closes the tooltip of the running program without the mouse, and prints the times and the memory in use |
 | `docs/pictures.cmd` | Draws the pictures of the README again. Run it when the look changes. |
 
 ## Release a Version
@@ -31,6 +32,8 @@ For everybody who changes the program, people and AI agents. How to use it is in
 1. Change both lines in `src/Version.h`, commit and push.
 2. Push a tag with the same number, for example `v1.2`. GitHub builds, tests and creates a draft release.
 3. Check the files of the draft, write what is new, and publish it as the latest release.
+
+Before step 3, run the program of the draft on a real PC. While Windows Defender scans a new file, its start can hang for minutes on a busy PC. That is no fault of the program.
 
 The names of the files must not change: the download buttons lead to `releases/latest/download/<name>`. The `AppId` in `installer/Setup.iss` must not change either, or an update becomes a second installation.
 
@@ -66,6 +69,7 @@ Only one copy runs at a time, so exit the normal one first. An existing settings
 - **Windows in other languages:** counters need `PdhAddEnglishCounterW`, because their names are translated.
 - **The left side:** the weather button of Windows is about 150 pixels wide, much wider than its text.
 - **The screen of the tests:** the test PC of GitHub has a small one. Check sizes and places with `Charts::layout` and made-up screens, not with the real one.
+- **Arguments:** compare `__wargv`, not the whole command line. Windows PowerShell adds a space to it.
 - **Testing with a real mouse:** a click test takes the focus from whoever is typing. Test with pictures or messages, or ask first.
 
 ## Not Tested Yet
@@ -83,3 +87,5 @@ Only one copy runs at a time, so exit the normal one first. An existing settings
 
 - The numbers on all monitors, not only on the main one. Often wished for in similar programs.
 - Digitally signed downloads. Azure Artifact Signing is open to companies in the EU for a monthly fee.
+- More languages. The program has only a few short texts, all in English.
+- A version for Ubuntu. It would be a separate program: only an extension of the GNOME desktop, written in JavaScript, can show something in the top bar. That bar is too thin for three rows, new desktop versions can break extensions, and the extension website of GNOME does not accept AI-generated ones. [Astra Monitor](https://github.com/AstraExt/astra-monitor) already does much of this.
